@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+// 一键退回：列最近的改动、预览、真退回。
+// 叹生在跑时走 bin/call 同一套能力；没在跑时直接读台账和快照文件，照样能用。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { 建快照, 是这个人 } from "../插件/快照/核心.mjs";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 项目根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法(输出 = console.log) {
+  输出(`用法：
+  bin/undo                                列最近的改动
+  bin/undo <编号>                         只打印要做什么，不动
+  bin/undo <编号> --go                    真退回这一条
+  bin/undo --谁 <名字> --之后 <时间>      预览某个板块某个时间之后的全部改动
+  bin/undo --谁 <名字> --之后 <时间> --go 批量退回
+
+选填：--根 <项目根>  --配置 <配置文件>`);
+}
+
+function 拆参数(参数) {
+  const 结果 = { 编号: null, 谁: null, 之后: null, go: false, 根: null, 配置: null, 帮助: false };
+  const 剩下 = [];
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--go") 结果.go = true;
+    else if (项 === "--谁") 结果.谁 = 参数[++序];
+    else if (项 === "--之后") 结果.之后 = 参数[++序];
+    else if (项 === "--根") 结果.根 = 参数[++序];
+    else if (项 === "--配置") 结果.配置 = 参数[++序];
+    else if (项 === "--帮助" || 项 === "-h" || 项 === "--help") 结果.帮助 = true;
+    else if (项.startsWith("--")) throw new Error(`不认识的参数：${项}`);
+    else if (结果.编号 === null) 结果.编号 = 项;
+    else throw new Error(`多出来的参数：${项}`);
+  }
+  return 结果;
+}
+
+function 印改动(行) {
+  const 新建 = 行.新建 ? "（新建）" : "";
+  console.log(`  ${行.编号}  ${行.时间}  ${行.谁}  ${行.路径}${新建}`);
+}
+
+function 印预览(行) {
+  console.log(`要退回：${行.编号}`);
+  console.log(`  时间：${行.时间}`);
+  console.log(`  谁：${行.谁}`);
+  console.log(`  文件：${行.路径}`);
+  console.log(
+    行.新建
+      ? "  动作：新建的文件会挪进 data/归档/快照退回/（不删）"
+      : "  动作：用快照写回",
+  );
+}
+
+const 选项 = 拆参数(process.argv.slice(2));
+if (选项.帮助) {
+  用法();
+  process.exit(0);
+}
+
+const 根 = 选项.根
+  ? path.resolve(选项.根)
+  : process.env.TANSHENG_ROOT
+    ? path.resolve(process.env.TANSHENG_ROOT)
+    : 项目根;
+
+const 配置路径 = 选项.配置
+  ? path.resolve(选项.配置)
+  : process.env.TANSHENG_CONFIG
+    ? path.resolve(process.env.TANSHENG_CONFIG)
+    : path.join(根, "config", "本机.json");
+
+let 配置 = {};
+try {
+  配置 = JSON.parse(fs.readFileSync(配置路径, "utf8"));
+} catch {
+  // 没配置也能离线退回，只是不能叫正在跑的叹生。
+}
+const 端口 = 配置?.端口?.发动机;
+const 本地 = 建快照({ 根, 配置 });
+
+async function 叫能力(名, 参数) {
+  if (!Number.isInteger(端口)) {
+    const 错误 = new Error("配置里没有发动机端口");
+    错误.连接不上 = true;
+    throw 错误;
+  }
+  let 响应;
+  try {
+    响应 = await fetch(`http://127.0.0.1:${端口}/能力/${encodeURIComponent(名)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(参数 ?? {}),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch {
+    const 错误 = new Error(`叹生没在跑（发动机端口 ${端口} 没人听）`);
+    错误.连接不上 = true;
+    throw 错误;
+  }
+  const 文本 = await 响应.text();
+  let 结果;
+  try {
+    结果 = 文本 ? JSON.parse(文本) : null;
+  } catch {
+    结果 = 文本;
+  }
+  if (!响应.ok) {
+    const 错误 = 结果 && typeof 结果 === "object" ? (结果.错误 ?? 结果) : 结果;
+    throw new Error(`能力「${名}」没调通：${typeof 错误 === "string" ? 错误 : JSON.stringify(错误)}`);
+  }
+  return 结果;
+}
+
+async function 取值(名, 参数, 本地函数) {
+  try {
+    return await 叫能力(名, 参数);
+  } catch (错误) {
+    if (错误?.连接不上) return 本地函数();
+    throw 错误;
+  }
+}
+
+function 检查目标() {
+  if (选项.编号 && (选项.谁 || 选项.之后)) {
+    throw new Error("「编号」和「谁/之后」只能二选一");
+  }
+  if (选项.谁 && !选项.之后) throw new Error("用了 --谁 就得给 --之后");
+  if (选项.之后 && !选项.谁) throw new Error("用了 --之后 就得给 --谁");
+}
+
+try {
+  检查目标();
+
+  if (选项.编号) {
+    const 列表 = await 取值("快照.列表", { 数量: 1000 }, () => 本地.列表({ 数量: 1000 }));
+    const 行 = 列表.find((项) => 项.编号 === 选项.编号);
+    if (!行) throw new Error(`没有能退回的快照：${选项.编号}`);
+    印预览(行);
+    if (!选项.go) {
+      console.log("这是预览，没动文件。加 --go 才真退。");
+    } else {
+      const 结果 = await 取值("快照.退回", { 快照编号: 选项.编号 }, () =>
+        本地.退回({ 快照编号: 选项.编号 }),
+      );
+      console.log(`退回了 ${结果.退回了.length} 条：`);
+      for (const 一条 of 结果.退回了) {
+        console.log(`  - ${一条.编号}：${一条.动作}${一条.归档位置 ? `（归档在 ${一条.归档位置}）` : ""}`);
+      }
+    }
+  } else if (选项.谁) {
+    const 列表 = await 取值("快照.列表", { 数量: 1000 }, () => 本地.列表({ 数量: 1000 }));
+    const 起点 = new Date(选项.之后);
+    if (!Number.isFinite(起点.getTime())) throw new Error(`「之后」不是能看懂的时间：${选项.之后}`);
+    const 要退 = 列表
+      .filter((项) => 是这个人(项.谁, 选项.谁, 配置?.统一名字 !== false))
+      .filter((项) => Date.parse(项.时间) >= 起点.getTime())
+      .sort((甲, 乙) => Date.parse(乙.时间) - Date.parse(甲.时间));
+
+    if (要退.length === 0) {
+      console.log("没有符合条件的改动。");
+    } else {
+      for (const 行 of 要退) 印预览(行);
+      if (!选项.go) {
+        console.log(`预览：共 ${要退.length} 条，没动文件。加 --go 才真退。`);
+      } else {
+        const 结果 = await 取值("快照.退回", { 谁: 选项.谁, 之后: 选项.之后 }, () =>
+          本地.退回({ 谁: 选项.谁, 之后: 选项.之后 }),
+        );
+        console.log(`退回了 ${结果.退回了.length} 条：`);
+        for (const 一条 of 结果.退回了) {
+          console.log(
+            `  - ${一条.编号}：${一条.动作}${一条.归档位置 ? `（归档在 ${一条.归档位置}）` : ""}`,
+          );
+        }
+      }
+    }
+  } else {
+    if (选项.go) throw new Error("--go 要跟编号或者 --谁/--之后 一起用");
+    const 列表 = await 取值("快照.列表", { 数量: 50 }, () => 本地.列表({ 数量: 50 }));
+    if (列表.length === 0) {
+      console.log("最近没有能退回的改动。");
+    } else {
+      console.log("最近的改动（只列真能退的）：");
+      for (const 行 of 列表) 印改动(行);
+      console.log(`共 ${列表.length} 条。预览：bin/undo <编号>；真退：bin/undo <编号> --go`);
+    }
+  }
+} catch (错误) {
+  console.error(`退回没做成：${错误?.message ?? 错误}`);
+  process.exitCode = 1;
+}

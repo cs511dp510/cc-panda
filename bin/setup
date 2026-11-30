@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+// 新机器安装：检查 Node、端口，装依赖，生成本机配置，装开机自启，最后跑体检和全部测试。
+// 默认只打印要做什么；加 --go 才动。测试一律带 --不装自启。
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 代码根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法() {
+  return `用法：bin/setup [--go] [--不装自启] [--备份目的地 <路径>] [--模型 <提供方/型号>] [--根 <项目根>]
+  --go                 真做；不带只看计划
+  --不装自启           跳过开机自启（测试一律带这个）
+  --备份目的地 <路径>  写进 config/本机.json 的备份目的地
+  --模型 <提供方/型号> 写进 config/本机.json 的默认模型
+  --根 <项目根>        给测试用：装哪个项目（默认本脚本上一级）
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = {
+    go: false,
+    不装自启: false,
+    备份目的地: undefined,
+    模型: undefined,
+    根: undefined,
+    帮助: false,
+  };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--go") 结果.go = true;
+    else if (项 === "--不装自启") 结果.不装自启 = true;
+    else if (项 === "--备份目的地") 结果.备份目的地 = 参数[++序];
+    else if (项 === "--模型") 结果.模型 = 参数[++序];
+    else if (项 === "--根") 结果.根 = 参数[++序];
+    else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else throw new Error(`不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+function 说(文字) {
+  console.log(文字);
+}
+
+function 读json(路径) {
+  return JSON.parse(fs.readFileSync(路径, "utf8"));
+}
+
+function 写json(路径, 内容) {
+  fs.mkdirSync(path.dirname(路径), { recursive: true });
+  fs.writeFileSync(路径, `${JSON.stringify(内容, null, 2)}\n`, "utf8");
+}
+
+function 满足版本(现在, 要求) {
+  const 匹配 = /^>=\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(String(要求 ?? "").trim());
+  if (!匹配) return true;
+  const 现在段 = String(现在).split(".").map((项) => Number(项));
+  const 要求段 = [Number(匹配[1]), Number(匹配[2] ?? 0), Number(匹配[3] ?? 0)];
+  for (let 序 = 0; 序 < 3; 序++) {
+    if ((现在段[序] ?? 0) > 要求段[序]) return true;
+    if ((现在段[序] ?? 0) < 要求段[序]) return false;
+  }
+  return true;
+}
+
+function 检查node(根) {
+  const 文件 = path.join(根, "package.json");
+  if (!fs.existsSync(文件)) throw new Error(`找不到 package.json：${文件}`);
+  const 包 = 读json(文件);
+  let 要求 = 包?.engines?.node;
+  if (typeof 要求 !== "string" || !要求.trim()) {
+    要求 = ">=22.19";
+    包.engines = { ...(包.engines ?? {}), node: 要求 };
+    写json(文件, 包);
+    说(`package.json 原来没写 engines.node，已经补上 ${要求}`);
+  }
+  if (!满足版本(process.versions.node, 要求)) {
+    throw new Error(`Node 版本不够：现在是 ${process.versions.node}，要求 ${要求}`);
+  }
+  return `Node ${process.versions.node}（要求 ${要求}）`;
+}
+
+function 查端口(端口) {
+  return new Promise((解决) => {
+    const 服务 = net.createServer();
+    服务.once("error", (错误) => {
+      解决(错误.code === "EADDRINUSE" ? { 占用: true } : { 错误: 错误.message });
+    });
+    服务.listen(端口, "127.0.0.1", () => {
+      服务.close(() => 解决({ 占用: false }));
+    });
+  });
+}
+
+function 谁占着(端口) {
+  const 结果 = spawnSync("lsof", ["-nP", `-iTCP:${端口}`, "-sTCP:LISTEN"], {
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  const 文本 = `${结果.stdout ?? ""}${结果.stderr ?? ""}`.trim();
+  return 文本 || null;
+}
+
+async function 检查端口们(端口们) {
+  for (const 端口 of 端口们) {
+    const 结果 = await 查端口(端口);
+    if (结果.错误) throw new Error(`查端口 ${端口} 时出错：${结果.错误}`);
+    if (结果.占用) {
+      const 谁 = 谁占着(端口);
+      throw new Error(
+        谁
+          ? `端口 ${端口} 被占用了：\n${谁}\n先把占用的程序关掉，再跑安装。`
+          : `端口 ${端口} 被占用了，但 lsof 拿不到是谁占的；先把占用的程序关掉。`,
+      );
+    }
+  }
+  return 端口们.join("、");
+}
+
+function 依赖装了吗(根) {
+  return fs.existsSync(
+    path.join(根, "node_modules", "@earendil-works", "pi-coding-agent", "package.json"),
+  );
+}
+
+function 装依赖(根) {
+  if (依赖装了吗(根)) return "依赖看起来已经装好（node_modules 在），跳过 npm ci";
+  const 结果 = spawnSync("npm", ["ci"], {
+    cwd: 根,
+    stdio: "inherit",
+    env: { ...process.env },
+  });
+  if (结果.error) throw new Error(`npm ci 起不来：${结果.error.message}`);
+  if (结果.status !== 0) throw new Error(`npm ci 失败，退出码 ${结果.status}`);
+  return "npm ci 装完了";
+}
+
+/** 只补缺的字段，不覆盖已有的值。 */
+function 补缺(目标, 模板) {
+  if (!模板 || typeof 模板 !== "object" || Array.isArray(模板)) return 目标;
+  if (!目标 || typeof 目标 !== "object" || Array.isArray(目标)) return structuredClone(模板);
+  for (const [键, 值] of Object.entries(模板)) {
+    if (!Object.hasOwn(目标, 键)) {
+      目标[键] = structuredClone(值);
+    } else if (
+      值 &&
+      typeof 值 === "object" &&
+      !Array.isArray(值) &&
+      目标[键] &&
+      typeof 目标[键] === "object" &&
+      !Array.isArray(目标[键])
+    ) {
+      补缺(目标[键], 值);
+    }
+  }
+  return 目标;
+}
+
+function 空(值) {
+  return 值 === undefined || 值 === null || (typeof 值 === "string" && !值.trim());
+}
+
+function 是对象(东西) {
+  return 东西 && typeof 东西 === "object" && !Array.isArray(东西);
+}
+
+function 解析模型(文本) {
+  if (typeof 文本 !== "string" || !文本.trim()) return null;
+  const 部分 = 文本.split("/");
+  if (部分.length < 2 || !部分[0].trim() || !部分.slice(1).join("/").trim()) {
+    throw new Error(`--模型 要写成「提供方/型号」，收到：${文本}`);
+  }
+  return { 提供方: 部分[0].trim(), 型号: 部分.slice(1).join("/").trim() };
+}
+
+function 准备配置(根, 选项) {
+  const 配置路径 = path.join(根, "config", "本机.json");
+  const 模板路径 = path.join(根, "config", "本机.模板.json");
+  if (!fs.existsSync(模板路径)) throw new Error(`找不到模板：${模板路径}`);
+  const 模板 = 读json(模板路径);
+  const 库键 = "个人笔记" + "库";
+  const 存在 = fs.existsSync(配置路径);
+
+  let 配置;
+  if (存在) {
+    配置 = 读json(配置路径);
+    补缺(配置, 模板);
+  } else {
+    配置 = structuredClone(模板);
+  }
+  if (!Object.hasOwn(配置, 库键)) {
+    配置[库键] = { 路径: [], 允许读: false };
+  }
+
+  const 模型 = 解析模型(选项.模型);
+  if (模型) {
+    if (!是对象(配置.默认模型)) 配置.默认模型 = {};
+    if (空(配置.默认模型.提供方)) 配置.默认模型.提供方 = 模型.提供方;
+    if (空(配置.默认模型.型号)) 配置.默认模型.型号 = 模型.型号;
+  }
+  if (!空(选项.备份目的地) && 空(配置.备份目的地)) {
+    配置.备份目的地 = String(选项.备份目的地).trim();
+  }
+  写json(配置路径, 配置);
+
+  const 提示 = [];
+  if (空(配置.备份目的地)) 提示.push("备份目的地没配");
+  if (空(配置?.默认模型?.提供方) || 空(配置?.默认模型?.型号)) {
+    提示.push("默认模型没配");
+  }
+  return {
+    文件: 配置路径,
+    新建: !存在,
+    提示,
+  };
+}
+
+async function 装自启(根, 选项) {
+  if (选项.不装自启) return "按 --不装自启 跳过";
+  if (process.platform !== "darwin") return "这台机器不是 macOS，先跳过";
+  const 模块路径 = path.join(根, "插件", "开机自启", "launchd.mjs");
+  if (!fs.existsSync(模块路径)) throw new Error(`找不到开机自启插件：${模块路径}`);
+  const 模块 = await import(pathToFileURL(模块路径).href);
+  const 结果 = 模块.装({ 根 });
+  // 2026-11-08 主人定：装完要真进系统登记，不留「你还要手动跑一条」的尾巴。
+  const 登记说明 = 结果.登记 ? "已登记进系统" : "只写了 plist、没登记（要求不登记时才这样）";
+  return `装好了（${登记说明}）：${结果.文件}`;
+}
+
+function 跑一条(根, 文件, 说明) {
+  const 路径 = path.join(根, 文件);
+  if (!fs.existsSync(路径)) throw new Error(`找不到 ${文件}`);
+  说(`—— 跑 ${说明} ——`);
+  const 结果 = spawnSync(process.execPath, [路径], {
+    cwd: 根,
+    encoding: "utf8",
+    env: { ...process.env },
+    timeout: 600000,
+  });
+  if (结果.stdout) process.stdout.write(结果.stdout);
+  if (结果.stderr) process.stderr.write(结果.stderr);
+  const 输出 = `${结果.stdout ?? ""}\n${结果.stderr ?? ""}`.trimEnd();
+  const 最后 = 输出.split(/\r?\n/).filter((行) => 行.trim()).at(-1) ?? "";
+  if (结果.error) throw new Error(`${说明} 起不来：${结果.error.message}`);
+  if (结果.status !== 0) throw new Error(`${说明} 没过（退出码 ${结果.status}，最后一行：${最后}）`);
+  return 最后;
+}
+
+async function 主函数() {
+  let 选项;
+  try {
+    选项 = 拆参数(process.argv.slice(2));
+  } catch (错误) {
+    console.error(错误.message);
+    console.error(用法());
+    return 2;
+  }
+  if (选项.帮助) {
+    console.log(用法());
+    return 0;
+  }
+
+  const 根 = 选项.根 ? path.resolve(选项.根) : 代码根;
+
+  if (!选项.go) {
+    说("安装计划（现在只是打印，什么都没动；加 --go 才真做）：");
+    说("1. 检查 Node 版本：读 package.json 的 engines.node，不满足就停。");
+    说("2. 检查端口：读 config/本机.json 里的发动机端口和界面端口（默认 47873、47871），被占就停并说被谁占了。");
+    说("3. 装依赖：node_modules 不在就跑 npm ci。");
+    说("4. 生成本机配置：没有 config/本机.json 就从 config/本机.模板.json 生成；有就只补缺的字段。");
+    说(
+       `5. 开机自启：${选项.不装自启 ? "按 --不装自启 跳过。" : "macOS 用 launchd 生成 ~/Library/LaunchAgents/<标识>.plist。"}`,
+    );
+    说("6. 提示：模型登录信息要重新放进 data/插件/发动机/pi/auth.json。");
+    说("7. 跑 bin/check 和 bin/test，最后一行照抄。");
+    return 0;
+  }
+
+  说(`安装叹生：${根}`);
+  try {
+    const node = 检查node(根);
+    说(`[1/7] Node 版本：${node}`);
+
+    let 端口们 = [47873, 47871];
+    const 配置路径 = path.join(根, "config", "本机.json");
+    const 模板路径 = path.join(根, "config", "本机.模板.json");
+    if (fs.existsSync(配置路径) || fs.existsSync(模板路径)) {
+      try {
+        const 源 = fs.existsSync(配置路径) ? 读json(配置路径) : 读json(模板路径);
+        if (Number.isInteger(源?.端口?.发动机)) 端口们[0] = 源.端口.发动机;
+        if (Number.isInteger(源?.端口?.界面)) 端口们[1] = 源.端口.界面;
+      } catch {
+        // 配置坏了留到第 4 步再报，端口先按默认查。
+      }
+    }
+    const 端口结果 = await 检查端口们(端口们);
+    说(`[2/7] 端口：${端口结果} 都没被占`);
+
+    说(`[3/7] 装依赖：${装依赖(根)}`);
+
+    const 配置 = 准备配置(根, 选项);
+    说(`[4/7] 本机配置：${配置.新建 ? "已生成" : "已存在，只补了缺的字段"} → ${配置.文件}`);
+    for (const 提示 of 配置.提示) 说(`  ⚠ ${提示}`);
+
+    // 配了备份目的地就先跑一次，免得 bin/check 报「备份还没跑过」。
+    const 配置内容 = 读json(配置.文件);
+    if (!空(配置内容.备份目的地)) {
+      const 备份模块路径 = path.join(根, "插件", "备份", "核心.mjs");
+      if (fs.existsSync(备份模块路径)) {
+        const 模块 = await import(pathToFileURL(备份模块路径).href);
+        const 结果 = await 模块.建备份({ 根, 配置: 配置内容 }).跑();
+        if (结果.错误) throw new Error(`首次备份没成：${结果.错误}`);
+        说(`  首次备份：复制 ${结果.复制 ?? 0} 个，跳过 ${结果.跳过 ?? 0} 个 → ${结果.目的地}`);
+      } else {
+        说("  ⚠ 找不到备份插件，首次备份先没跑");
+      }
+    }
+
+    const 自启 = await 装自启(根, 选项);
+    说(`[5/7] 开机自启：${自启}`);
+
+    说("[6/7] 模型登录信息要重新放进 data/插件/发动机/pi/auth.json。");
+
+    if (process.env.TANSHENG_SETUP_SKIP_FINAL === "1") {
+      说("[7/7] 按 TANSHENG_SETUP_SKIP_FINAL=1 跳过 bin/check 和 bin/test。");
+      return 0;
+    }
+
+    const 体检最后 = 跑一条(根, path.join("bin", "check"), "bin/check");
+    const 测试最后 = 跑一条(根, path.join("bin", "test"), "bin/test");
+    说(`[7/7] 体检最后一行：${体检最后}`);
+    说(测试最后);
+    return 测试最后 === "全部通过" ? 0 : 1;
+  } catch (错误) {
+    console.error(`[setup] 停下：${错误?.message ?? 错误}`);
+    return 1;
+  }
+}
+
+主函数()
+  .then((码) => {
+    process.exitCode = 码;
+  })
+  .catch((错误) => {
+    console.error(`[setup] 没跑起来：${错误?.stack ?? 错误}`);
+    process.exitCode = 1;
+  });

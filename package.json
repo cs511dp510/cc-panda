@@ -1,0 +1,15 @@
+{
+  "name": "cc-panda",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "TanSheng: a self-evolving multi-agent cluster / agent workbench",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.5.0",
+    "@earendil-works/pi-coding-agent": "1.5.0",
+    "@larksuiteoapi/node-sdk": "^1.76.0"
+  }
+}

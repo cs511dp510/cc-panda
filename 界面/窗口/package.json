@@ -1,0 +1,19 @@
+{
+  "name": "tansheng-ui",
+  "private": true,
+  "version": "0.1.0",
+  "description": "叹生的 Mac 窗口：Electron 外壳",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test ../../测试/界面外壳.test.mjs ../../测试/窗口安全.test.mjs",
+    "截图": "electron 截图.mjs"
+  },
+  "dependencies": {
+    "gridstack": "14.0.0"
+  },
+  "devDependencies": {
+    "electron": "45.2.1"
+  }
+}

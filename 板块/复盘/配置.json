@@ -1,0 +1,18 @@
+{
+  "名字": "复盘",
+  "模型": {
+    "提供方": "anthropic",
+    "型号": "claude-sonnet-5-5"
+  },
+  "工具": [
+    "read",
+    "write",
+    "edit",
+    "bash",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "专属插件": [],
+  "思考": "max"
+}

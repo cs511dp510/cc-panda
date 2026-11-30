@@ -1,0 +1,1087 @@
+@font-face {
+  font-family: "Zpix";
+  src: url("./字体/zpix.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+:root {
+  --底: #f7f3eb;
+  --面板底: #fffdf9;
+  --线: #e7e0d4;
+  --字: #1e1c18;
+  --字-淡: #5f594e;
+  --字-更淡: #928a7c;
+  --强调: #2f625d;
+  --强调字: #fffdf9;
+  --好: #3f7a5c;
+  --等: #a87a2c;
+  --坏: #b14a40;
+  --标签底: #ede8dd;
+  --顶栏底: rgba(247, 243, 235, 0.72);
+  --面板阴影: 0 1px 0 rgba(60, 45, 20, 0.04), 0 18px 40px -28px rgba(60, 45, 20, 0.28);
+  --强调浅: rgba(47, 98, 93, 0.1);
+  --按钮高光: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --发光: none;
+  --字号: 13px;
+  --疏密: 1;
+  --圆角: 14px;
+  --按钮圆角: 6px;
+  --玻璃: 0.72;
+  --标题字体: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  --等宽: "SF Mono", Menlo, Consolas, monospace;
+  --标题字重: 600;
+  --内边: calc(14px * var(--疏密));
+  --间隙: calc(12px * var(--疏密));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: color-mix(in srgb, var(--底) 94%, transparent);
+  color: var(--字);
+  font-family: var(--标题字体);
+  font-size: var(--字号);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--强调);
+  user-select: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--强调) 22%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--强调);
+  outline-offset: 2px;
+}
+
+/* ---------- 顶栏 ---------- */
+
+.顶栏 {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 calc(18px * var(--疏密)) 0 92px;
+  background: var(--顶栏底);
+  border-bottom: 1px solid var(--线);
+  backdrop-filter: blur(calc(var(--玻璃) * 26px)) saturate(1.25);
+  -webkit-app-region: drag;
+  z-index: 30;
+}
+
+.页面签 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  /* 页面签要能拖动排序（主人 2026-11-08）：这里不能当窗口拖动区，
+     否则 Electron 会把拖签当成拖窗口。窗口靠顶栏两侧空白和面板间隙拖。 */
+  -webkit-app-region: no-drag;
+}
+
+.页面签 button {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: calc(var(--圆角) * 0.45);
+  background: transparent;
+  color: var(--字-淡);
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.页面签 button:hover {
+  background: var(--强调浅);
+  color: var(--字);
+}
+
+.页面签 button.选中 {
+  background: var(--面板底);
+  color: var(--字);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--字) 8%, transparent), 0 8px 20px -16px color-mix(in srgb, var(--字) 40%, transparent);
+}
+
+/* 拖动排序：拖起来的签半透明，落点前/后用一道竖线标出来。 */
+.页面签 button[draggable="true"] {
+  cursor: grab;
+}
+
+.页面签 button.拖中 {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.页面签 button.拖到前::before,
+.页面签 button.拖到后::after {
+  content: "";
+  position: absolute;
+  top: 16%;
+  bottom: 16%;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--强调);
+  pointer-events: none;
+}
+
+.页面签 button.拖到前::before {
+  left: -3px;
+}
+
+.页面签 button.拖到后::after {
+  right: -3px;
+}
+
+.签名字 {
+  font-weight: var(--标题字重);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.签状态 {
+  font-size: calc(var(--字号) * 0.8);
+  color: var(--字-更淡);
+}
+
+.签状态.好 {
+  color: var(--好);
+}
+
+.签状态.等 {
+  color: var(--等);
+}
+
+.签状态.坏 {
+  color: var(--坏);
+}
+
+.签状态.更淡 {
+  color: var(--字-更淡);
+}
+
+.签欠 {
+  font-size: calc(var(--字号) * 0.75);
+  color: var(--坏);
+  border: 1px solid color-mix(in srgb, var(--坏) 34%, transparent);
+  border-radius: 999px;
+  padding: 1px 5px;
+}
+
+.顶栏右 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+  flex: 0 0 auto;
+}
+
+.顶栏按钮 {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--字-淡);
+  border-radius: var(--按钮圆角);
+  padding: 7px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.顶栏按钮:hover {
+  background: var(--强调浅);
+  color: var(--字);
+  border-color: color-mix(in srgb, var(--线) 80%, transparent);
+}
+
+.红色数字 {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--坏);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.快捷键提示 {
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.82);
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* ---------- 网格 ---------- */
+
+.页面区 {
+  position: fixed;
+  inset: 64px 0 0 0;
+  padding: var(--间隙);
+  /* 兜底：万一网格还是超出可视区，能往下滚到底，不至于把底部的输入框直接裁掉。 */
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* 面板与面板之间的缝、页面四周的留白都能拖窗；面板本体在下面单独 no-drag。 */
+  -webkit-app-region: drag;
+}
+
+.grid-stack {
+  height: 100% !important;
+  width: 100%;
+}
+
+.grid-stack-item {
+  -webkit-app-region: no-drag;
+}
+
+.grid-stack-item-content {
+  overflow: hidden;
+  border-radius: var(--圆角);
+  background: transparent;
+}
+
+.grid-stack-placeholder > .placeholder-content {
+  border: 1px dashed color-mix(in srgb, var(--强调) 45%, transparent);
+  background: var(--强调浅);
+  border-radius: var(--圆角);
+}
+
+.空页面 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 1.05);
+}
+
+/* ---------- 面板 ---------- */
+
+.面板 {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--面板底);
+  border: 1px solid var(--线);
+  border-radius: var(--圆角);
+  box-shadow: var(--面板阴影);
+  overflow: hidden;
+  animation: 淡入 180ms ease both;
+}
+
+@keyframes 淡入 {
+  from {
+    opacity: 0;
+  }
+}
+
+.面板标题 {
+  flex: 0 0 auto;
+  min-height: calc(42px * var(--疏密) + 4px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--内边);
+  border-bottom: 1px solid var(--线);
+  cursor: grab;
+  -webkit-app-region: no-drag;
+}
+
+.面板标题:active {
+  cursor: grabbing;
+}
+
+.面板标题字 {
+  font-weight: var(--标题字重);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.面板小字 {
+  margin-left: auto;
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52%;
+}
+
+.面板按钮 {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: calc(var(--按钮圆角) * 0.8);
+  background: transparent;
+  color: var(--字-更淡);
+  opacity: 0;
+  transition: opacity 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.面板:hover .面板按钮,
+.面板按钮:focus-visible {
+  opacity: 1;
+}
+
+.面板按钮:hover {
+  background: var(--强调浅);
+  color: var(--字);
+}
+
+.面板身体 {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.面板身体 iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.面板错误 {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background: var(--面板底);
+  color: var(--字-淡);
+}
+
+.面板错误字 {
+  max-width: 90%;
+  line-height: 1.55;
+}
+
+.面板缺失 {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  text-align: center;
+  color: var(--字-更淡);
+}
+
+.面板缺失 strong {
+  color: var(--字-淡);
+  font-weight: var(--标题字重);
+}
+
+.面板缺失 small {
+  font-size: calc(var(--字号) * 0.8);
+}
+
+/* ---------- 按钮与表单 ---------- */
+
+.按钮 {
+  border: 1px solid var(--线);
+  border-radius: var(--按钮圆角);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--面板底) 84%, white),
+    color-mix(in srgb, var(--标签底) 58%, var(--面板底))
+  );
+  color: var(--字);
+  box-shadow: var(--按钮高光);
+  padding: 7px 12px;
+  transition: transform 120ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.按钮:hover {
+  border-color: color-mix(in srgb, var(--强调) 36%, var(--线));
+}
+
+.按钮:active {
+  transform: translateY(1px);
+}
+
+.主按钮 {
+  background: var(--强调);
+  border-color: transparent;
+  color: var(--强调字);
+  box-shadow: var(--按钮高光);
+}
+
+.主按钮:hover {
+  background: color-mix(in srgb, var(--强调) 88%, black);
+}
+
+.次按钮 {
+  background: transparent;
+  box-shadow: none;
+  color: var(--字-淡);
+}
+
+.危险按钮:hover {
+  border-color: color-mix(in srgb, var(--坏) 55%, var(--线));
+  color: var(--坏);
+}
+
+.输入,
+.选择 {
+  width: 100%;
+  border: 1px solid var(--线);
+  border-radius: var(--按钮圆角);
+  background: color-mix(in srgb, var(--面板底) 80%, transparent);
+  color: var(--字);
+  padding: 8px 10px;
+  user-select: text;
+}
+
+.输入:focus,
+.选择:focus {
+  outline: 2px solid var(--强调);
+  outline-offset: 1px;
+}
+
+.设置行 {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.设置行 > label {
+  color: var(--字-淡);
+}
+
+.设置说明 {
+  grid-column: 2;
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.8);
+  margin-top: -6px;
+}
+
+.开关行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.段按钮 {
+  border: 1px solid var(--线);
+  background: transparent;
+  color: var(--字-淡);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.段按钮.选中 {
+  background: var(--强调浅);
+  color: var(--强调);
+  border-color: color-mix(in srgb, var(--强调) 35%, var(--线));
+}
+
+/* ---------- 遮罩、弹出层 ---------- */
+
+.遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--字) 18%, transparent);
+  backdrop-filter: blur(5px);
+  animation: 淡入 160ms ease both;
+}
+
+.详细层 {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6vh 7vw;
+  pointer-events: none;
+}
+
+.详细卡 {
+  pointer-events: auto;
+  width: 100%;
+  height: 100%;
+  background: var(--面板底);
+  border: 1px solid var(--线);
+  border-radius: var(--圆角);
+  box-shadow: var(--面板阴影);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(18px) scale(0.985);
+  transition: opacity 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.详细层.打开 .详细卡 {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.详细标题 {
+  height: calc(46px * var(--疏密) + 4px);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--内边);
+  border-bottom: 1px solid var(--线);
+}
+
+.详细标题字 {
+  font-weight: var(--标题字重);
+  font-size: calc(var(--字号) * 1.05);
+}
+
+.详细小字 {
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.8);
+}
+
+.详细身体 {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.详细身体 iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.设置层,
+.面板清单,
+.问答层 {
+  position: fixed;
+  z-index: 60;
+  background: var(--面板底);
+  border: 1px solid var(--线);
+  border-radius: calc(var(--圆角) * 0.85);
+  box-shadow: var(--面板阴影);
+  animation: 弹入 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes 弹入 {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.设置层 {
+  top: 78px;
+  right: calc(18px * var(--疏密));
+  width: min(430px, calc(100vw - 40px));
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  padding: 18px;
+}
+
+.面板清单 {
+  top: 78px;
+  right: calc(18px * var(--疏密));
+  width: min(460px, calc(100vw - 40px));
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  padding: 18px;
+}
+
+.问答层 {
+  left: 50%;
+  top: 22vh;
+  width: min(620px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  padding: 18px;
+}
+
+.层标题 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.层标题 h2 {
+  margin: 0;
+  font-size: calc(var(--字号) * 1.15);
+  font-weight: var(--标题字重);
+}
+
+.层标题 .按钮 {
+  margin-left: auto;
+}
+
+.分节 {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--线);
+}
+
+.分节 h3 {
+  margin: 0 0 10px;
+  font-size: calc(var(--字号) * 0.92);
+  color: var(--字-淡);
+  font-weight: var(--标题字重);
+}
+
+.清单项 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--线) 65%, transparent);
+}
+
+.清单项:last-child {
+  border-bottom: 0;
+}
+
+.清单项主 {
+  flex: 1;
+  min-width: 0;
+}
+
+.清单项名 {
+  font-weight: var(--标题字重);
+}
+
+.清单项说明 {
+  margin-top: 3px;
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.82);
+  line-height: 1.5;
+}
+
+.问题项 {
+  padding: 8px 10px;
+  border-radius: calc(var(--圆角) * 0.55);
+  background: color-mix(in srgb, var(--坏) 8%, transparent);
+  color: var(--字-淡);
+  margin-bottom: 8px;
+  font-size: calc(var(--字号) * 0.85);
+  line-height: 1.5;
+}
+
+.问题项 strong {
+  color: var(--坏);
+  font-weight: var(--标题字重);
+}
+
+.问答输入行 {
+  display: flex;
+  gap: 8px;
+}
+
+.问答输入 {
+  flex: 1;
+}
+
+.提示条 {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 80;
+  max-width: min(680px, calc(100vw - 40px));
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--字) 92%, transparent);
+  color: var(--底);
+  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--字) 45%, transparent);
+  font-size: calc(var(--字号) * 0.88);
+  animation: 淡入 150ms ease both;
+}
+
+.保存状态 {
+  position: fixed;
+  right: calc(20px * var(--疏密));
+  bottom: 12px;
+  z-index: 35;
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.78);
+  pointer-events: none;
+}
+
+/* ---------- 正在重连（不吓人，淡色，不闪红） ---------- */
+
+.重连条 {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 79;
+  max-width: min(680px, calc(100vw - 40px));
+  padding: 7px 14px;
+  border: 1px solid var(--线);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--面板底) 92%, transparent);
+  color: var(--字-淡);
+  font-size: calc(var(--字号) * 0.84);
+  line-height: 1.4;
+  animation: 淡入 150ms ease both;
+}
+
+/* ---------- 没连上 ---------- */
+
+.连接层 {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--底) 96%, transparent);
+  backdrop-filter: blur(calc(var(--玻璃) * 30px));
+}
+
+.连接卡 {
+  max-width: 440px;
+  padding: 32px;
+  text-align: center;
+}
+
+.连接标记 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--线);
+  border-radius: calc(var(--圆角) * 0.9);
+  color: var(--强调);
+  font-weight: var(--标题字重);
+  letter-spacing: 0.08em;
+  margin-bottom: 18px;
+  background: var(--面板底);
+}
+
+.连接卡 h1 {
+  margin: 0 0 8px;
+  font-size: calc(var(--字号) * 1.45);
+  font-weight: var(--标题字重);
+}
+
+.最后一次连上 {
+  color: var(--字-淡);
+  margin: 0 0 12px;
+}
+
+.连接提示 {
+  color: var(--字-更淡);
+  font-size: calc(var(--字号) * 0.86);
+  line-height: 1.6;
+}
+
+/* ---------- 主题差异 ---------- */
+
+html[data-截图="1"] body {
+  background: var(--底);
+}
+
+html[data-主题="Terminal"] body {
+  font-family: var(--等宽);
+  letter-spacing: 0.01em;
+  /* 很淡的点阵，间距 4px，透明度 0.05 以内，只铺在底色上，不压文字 */
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--字) 5%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 4px 4px;
+  background-position: 0 0;
+}
+
+/* 扫描线：3px 一条，很淡，只盖在画面上，不挡点击 */
+html[data-主题="Terminal"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.06) 0,
+    rgba(0, 0, 0, 0.06) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+html[data-主题="Terminal"] .顶栏 {
+  border-bottom: 3px solid var(--线);
+}
+
+html[data-主题="Terminal"] .页面签 button.选中 {
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 2px solid var(--强调);
+  /* 下面是强调线，只把上面两角收紧一点，底线保持平 */
+  border-radius: var(--按钮圆角) var(--按钮圆角) 0 0;
+  color: var(--强调);
+}
+
+html[data-主题="Terminal"] .面板,
+html[data-主题="Terminal"] .设置层,
+html[data-主题="Terminal"] .面板清单,
+html[data-主题="Terminal"] .问答层,
+html[data-主题="Terminal"] .详细卡,
+html[data-主题="Terminal"] .连接卡 {
+  border: 2px solid var(--线);
+  border-radius: var(--圆角);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* 按钮：硬边 + 硬阴影，按下去整块往右下挪 2px、阴影收掉 */
+html[data-主题="Terminal"] .按钮,
+html[data-主题="Terminal"] .主按钮,
+html[data-主题="Terminal"] .次按钮,
+html[data-主题="Terminal"] .危险按钮,
+html[data-主题="Terminal"] .顶栏按钮,
+html[data-主题="Terminal"] .页面签 button {
+  border: 2px solid var(--线);
+  border-radius: var(--按钮圆角);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  transition: transform 60ms steps(1), box-shadow 60ms steps(1), background 150ms ease,
+    color 150ms ease, border-color 150ms ease;
+}
+
+html[data-主题="Terminal"] .主按钮 {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+html[data-主题="Terminal"] .按钮:active,
+html[data-主题="Terminal"] .主按钮:active,
+html[data-主题="Terminal"] .次按钮:active,
+html[data-主题="Terminal"] .危险按钮:active,
+html[data-主题="Terminal"] .顶栏按钮:active,
+html[data-主题="Terminal"] .页面签 button:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+html[data-主题="Terminal"] .面板标题 {
+  border-bottom-color: color-mix(in srgb, var(--强调) 22%, var(--线));
+}
+
+html[data-主题="Terminal"] .面板标题::before {
+  content: "▸";
+  flex: 0 0 auto;
+  color: var(--强调);
+  font-weight: 600;
+}
+
+/* 滚动条：方块，10px，实心，无圆角 */
+html[data-主题="Terminal"] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-主题="Terminal"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html[data-主题="Terminal"] ::-webkit-scrollbar-thumb {
+  background: var(--字-更淡);
+  border: 0;
+  border-radius: 0;
+}
+
+html[data-主题="Terminal"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--强调);
+}
+
+html[data-主题="Terminal"] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+html[data-主题="Terminal"] .数字,
+html[data-主题="Terminal"] .红色数字,
+html[data-主题="Terminal"] .保存状态 {
+  font-family: var(--等宽);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-主题="Refract"] .页面签 button.选中 {
+  box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--强调) 55%, transparent);
+}
+
+html[data-主题="Refract"] .面板 {
+  border-color: color-mix(in srgb, var(--线) 75%, transparent);
+}
+
+html[data-主题="Ribbon"] .主按钮 {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--强调) 92%, white), var(--强调));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 窄窗口 ---------- */
+
+@media (max-width: 1080px) {
+  .快捷键提示 {
+    display: none;
+  }
+  .页面签 button {
+    padding: 7px 9px;
+  }
+  .签状态 {
+    display: none;
+  }
+}
+
+/* ---------- 手机竖屏（窄屏单列） ---------- */
+/* 只加窄屏样式：桌面布局、页面.json 里每个面板的位置一格都不动。
+   gridstack 是绝对定位 + 像素坐标，窄屏下直接挤会缩成一条，所以这里整体改成静态单列流。 */
+@media (max-width: 768px) {
+  /* 顶栏：页面签能横向滑，桌面提示（⌘K 说一句 / 状态点）不占位 */
+  .顶栏 {
+    padding: 0 8px 0 92px;
+    gap: 6px;
+  }
+
+  .页面签 {
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    /* 拖动排序要在整条签栏上都能松手（含签之间的缝），把这里当放落区。 */
+    dropzone: move;
+  }
+
+  .页面签::-webkit-scrollbar {
+    display: none;
+  }
+
+  .页面签 button {
+    flex: 0 0 auto;
+    padding: 7px 10px;
+  }
+
+  .签状态,
+  .快捷键提示 {
+    display: none;
+  }
+
+  .顶栏右 {
+    gap: 2px;
+  }
+
+  .顶栏按钮 {
+    padding: 7px 8px;
+  }
+
+  /* 页面区：去掉四周留白，允许纵向滚 */
+  .页面区 {
+    padding: 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* 网格：绝对定位 → 静态单列 */
+  .grid-stack {
+    position: static !important;
+    height: auto !important;
+    min-width: 0 !important;
+  }
+
+  .grid-stack-item {
+    position: static !important;
+    width: 100% !important;
+    left: auto !important;
+    top: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    margin: 0 0 12px 0 !important;
+    transform: none !important;
+  }
+
+  .grid-stack-item-content {
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible;
+  }
+
+  /* 面板给手机的高度：太矮内容挤成一条，给 70vh 又不至于一屏放不下 */
+  .面板 {
+    height: 70vh;
+    min-height: 320px;
+  }
+
+  .面板标题 {
+    min-height: 40px;
+  }
+}
+

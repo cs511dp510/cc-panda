@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# 启动叹生。参数原样交给内核/启动.mjs。
+# （bash 的变量名不能用中文，所以变量用英文，提示文字用中文。）
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec node "${ROOT}/内核/启动.mjs" "$@"

@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// 跑全部测试和每个插件的自检。最后一行只会是「全部通过」或「有 N 条没过」。
+// 这里只是一层薄入口：解析参数、调 主体(根, 选项)，别的什么都不做。
+// 逻辑（找结论、开临时 HOME、核对 ~/.pi、逐趟跑）全在 bin/跑测试.mjs —— 那边才有测试看着。
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { 默认选项, 主体 } from "./跑测试.mjs";
+
+const 项目根 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function 用法() {
+  return `用法：bin/test [选项]
+  --只跑 <文件>   只跑这些测试文件（可重复，也可用逗号分隔；相对项目根或绝对路径都行）
+  --不快照        不核 ~/.pi（默认是要核的：用临时 HOME 跑，跑完对一遍真的 ~/.pi 没变）
+  --超时 <毫秒>   全部测试那一趟的超时，默认 ${默认选项.超时}
+  --报错即停      第一趟没过就停，后面的趟不跑（默认跑完看总账）
+  --根 <目录>     跑哪个根底下的测试（默认本项目；测试时指到临时目录）
+  --帮助, -h      看这份说明
+环境变量：TANSHENG_TEST_TIMEOUT_MS 可以给 --超时 一个默认值（命令行里写的优先）。
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = { 只跑: [], 超时: undefined, 快照: undefined, 报错即停: undefined, 根: undefined, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--只跑") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--只跑 后面要写一个测试文件");
+      结果.只跑.push(...String(值).split(",").map((一) => 一.trim()).filter(Boolean));
+    } else if (项 === "--不快照") 结果.快照 = false;
+    else if (项 === "--快照") 结果.快照 = true;
+    else if (项 === "--超时") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--超时 后面要写毫秒数");
+      结果.超时 = 值;
+    } else if (项 === "--报错即停") 结果.报错即停 = true;
+    else if (项 === "--根") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--根 后面要写一个目录");
+      结果.根 = 值;
+    } else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else throw new Error(`不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+// 环境变量在这里读、在这里变成选项——主体 自己不许读环境变量，否则测试控不住它。
+const 环境超时 = Number(process.env.TANSHENG_TEST_TIMEOUT_MS ?? "");
+const 有环境超时 = Number.isFinite(环境超时) && 环境超时 > 0;
+
+let 参数;
+try {
+  参数 = 拆参数(process.argv.slice(2));
+} catch (错误) {
+  console.error(错误.message);
+  console.error(用法());
+  process.exit(2);
+}
+
+if (参数.帮助) {
+  console.log(用法());
+  process.exit(0);
+}
+
+const 选项 = {};
+if (参数.只跑.length > 0) 选项.只跑 = 参数.只跑;
+if (参数.快照 !== undefined) 选项.快照 = 参数.快照;
+if (参数.超时 !== undefined) 选项.超时 = 参数.超时;
+else if (有环境超时) 选项.超时 = 环境超时; // 命令行里写的优先，其次环境变量，最后主体里的默认值
+if (参数.报错即停 !== undefined) 选项.报错即停 = 参数.报错即停;
+const 根 = 参数.根 === undefined ? 项目根 : path.resolve(参数.根);
+
+const { 没过 } = 主体(根, 选项);
+process.exitCode = 没过 === 0 ? 0 : 1;

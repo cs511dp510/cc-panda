@@ -1,0 +1,11 @@
+{
+  "工具": {
+    "opencode": ["opencode", "run", "--standalone", "--auto", "-m", "{模型}", "{提示}"],
+    "假": ["node", "{插件目录}/假派活.mjs", "{提示}"]
+  },
+  "默认工具": "opencode",
+  "默认模型": "opencode-go/deepseek-v4.1-flash",
+  "同时最多开": 3,
+  "总时长上限分钟": 90,
+  "停止等待秒": 10
+}

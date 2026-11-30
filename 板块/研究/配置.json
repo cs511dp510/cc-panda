@@ -1,0 +1,21 @@
+{
+  "名字": "研究",
+  "模型": {
+    "提供方": "opencode-go",
+    "型号": "deepseek-v4.1-flash"
+  },
+  "工具": [
+    "read",
+    "write",
+    "edit",
+    "bash",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "专属插件": [
+    "MCP",
+    "检索"
+  ],
+  "思考": "max"
+}

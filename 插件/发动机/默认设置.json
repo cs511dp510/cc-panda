@@ -1,0 +1,57 @@
+{
+  "基础工具": [
+    "read",
+    "write",
+    "edit",
+    "bash",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "保护超时毫秒": 5000,
+  "可选模型": [
+    {
+      "提供方": "opencode-go",
+      "型号": "deepseek-v4.1-flash",
+      "显示名": "DeepSeek V4.1 Flash（go）"
+    },
+    {
+      "提供方": "opencode-go",
+      "型号": "glm-5.3-flash",
+      "显示名": "GLM-5.3 Flash（go）"
+    },
+    {
+      "提供方": "opencode-go",
+      "型号": "glm-5.3",
+      "显示名": "GLM-5.3（go）"
+    },
+    {
+      "提供方": "openai",
+      "型号": "gpt-6.1-sol"
+    },
+    {
+      "提供方": "openai",
+      "型号": "gpt-6.1-terra"
+    },
+    {
+      "提供方": "deepseek",
+      "型号": "deepseek-flash"
+    },
+    {
+      "提供方": "deepseek",
+      "型号": "deepseek-v4-pro"
+    }
+  ],
+  "图片上限": 4,
+  "图片最大字节": 10485760,
+  "压缩": {
+    "启用": false,
+    "目标触发线": 60000,
+    "保留": 20000,
+    "旧工具结果保留轮数": 20,
+    "压缩模型": {
+      "提供方": "opencode-go",
+      "型号": "glm-5.3-flash"
+    }
+  }
+}

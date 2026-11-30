@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src tansheng: http://127.0.0.1:* http://localhost:*; style-src tansheng: http://127.0.0.1:* http://localhost:* 'unsafe-inline'; img-src tansheng: data: http://127.0.0.1:* http://localhost:*; font-src tansheng: http://127.0.0.1:* http://localhost:*; connect-src tansheng: http://127.0.0.1:* http://localhost:*; frame-src tansheng: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>叹生</title>
+    <link rel="stylesheet" href="tansheng://dep/gridstack/gridstack.min.css" />
+    <link rel="stylesheet" href="tansheng://shell/app.css" />
+    <script src="tansheng://dep/gridstack/gridstack-all.js"></script>
+    <script type="module" src="tansheng://shell/app.mjs"></script>
+  </head>
+  <body>
+    <section id="连接层" class="连接层" hidden>
+      <div class="连接卡">
+        <div class="连接标记">叹生</div>
+        <h1 id="连接标题">后台没启动</h1>
+        <p id="最后一次连上" class="最后一次连上">最后一次连上：还没有连上过</p>
+        <p id="连接说明" class="连接提示">启动叹生后，这里会自己接上。关掉界面，叹生照常跑。</p>
+      </div>
+    </section>
+
+    <header id="顶栏" class="顶栏">
+      <nav id="页面签" class="页面签" aria-label="页面"></nav>
+      <div class="顶栏右">
+        <button id="要你处理按钮" class="顶栏按钮 要你处理按钮" type="button">
+          要你处理 <span id="要你处理数" class="红色数字" hidden>0</span>
+        </button>
+        <button id="加面板按钮" class="顶栏按钮" type="button">加面板</button>
+        <button id="设置按钮" class="顶栏按钮" type="button" aria-label="设置">设置</button>
+        <span class="快捷键提示">⌘K 说一句</span>
+      </div>
+    </header>
+
+    <main id="页面区" class="页面区">
+      <div id="网格" class="grid-stack"></div>
+      <div id="空页面" class="空页面" hidden>这个页面还没有面板。点右上角「加面板」。</div>
+    </main>
+
+    <div id="保存状态" class="保存状态" aria-live="polite"></div>
+
+    <div id="遮罩" class="遮罩" hidden></div>
+    <section id="详细层" class="详细层" hidden aria-label="面板详细"></section>
+
+    <section id="设置层" class="设置层" hidden aria-label="设置"></section>
+    <section id="问答层" class="问答层" hidden aria-label="给 AI 说一句"></section>
+    <section id="面板清单" class="面板清单" hidden aria-label="加面板"></section>
+
+    <div id="重连条" class="重连条" role="status" hidden></div>
+    <div id="提示条" class="提示条" hidden></div>
+  </body>
+</html>

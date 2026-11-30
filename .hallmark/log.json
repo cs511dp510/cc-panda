@@ -1,0 +1,53 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "refract",
+  "nav": "top bar of page tabs",
+  "signature": "要你处理 queue / conversation with tool trail",
+  "sections": [
+   "对话",
+   "四个板块",
+   "要你处理",
+   "板块间消息",
+   "项目进度"
+  ],
+  "prompt": "叹生工作台 Mac App 样子",
+  "date": "2026-11-02",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "terminal",
+  "nav": "top bar of page tabs",
+  "signature": "要你处理 queue / conversation with tool trail",
+  "sections": [
+   "对话",
+   "四个板块",
+   "要你处理",
+   "板块间消息",
+   "项目进度"
+  ],
+  "prompt": "叹生工作台 Mac App 样子",
+  "date": "2026-11-02",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "ribbon",
+  "nav": "top bar of page tabs",
+  "signature": "要你处理 queue / conversation with tool trail",
+  "sections": [
+   "对话",
+   "四个板块",
+   "要你处理",
+   "板块间消息",
+   "项目进度"
+  ],
+  "prompt": "叹生工作台 Mac App 样子",
+  "date": "2026-11-02",
+  "mode": "build"
+ }
+]

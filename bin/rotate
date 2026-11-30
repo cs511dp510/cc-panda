@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// 换会话：默认只打印计划，加 --go 才动；看门狗自动换时也走这一条。
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { 读设置 } from "../插件/看门狗/设置.mjs";
+import { 换会话 } from "../插件/看门狗/换会话.mjs";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 代码根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法() {
+  return `用法：bin/rotate <板块> [--go] [--force] [--根 <项目根>] [--配置 <配置文件>]
+  不带 --go   只打印计划，什么都不动
+  --go        真换
+  --force     交接超过 2 小时也硬来（不先让它补写）
+  --根        换哪个项目根的数据（默认本项目）
+  --配置      读哪份 config/本机.json（默认 <项目根>/config/本机.json）
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = { 板块: null, go: false, force: false, 根: undefined, 配置: undefined, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--go") 结果.go = true;
+    else if (项 === "--force") 结果.force = true;
+    else if (项 === "--根") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--根 后面要写一个目录");
+      结果.根 = 值;
+    } else if (项 === "--配置") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--配置 后面要写一个文件");
+      结果.配置 = 值;
+    } else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else if (项.startsWith("-")) throw new Error(`不认识的参数：${项}`);
+    else if (!结果.板块) 结果.板块 = 项;
+    else throw new Error(`多了不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+let 选项;
+try {
+  选项 = 拆参数(process.argv.slice(2));
+} catch (错误) {
+  console.error(错误.message);
+  console.error(用法());
+  process.exit(2);
+}
+
+if (选项.帮助) {
+  console.log(用法());
+  process.exit(0);
+}
+
+if (!选项.板块) {
+  console.error("要写一个板块名字，例如 bin/rotate 锤子");
+  console.error(用法());
+  process.exit(2);
+}
+
+const 根 = 选项.根
+  ? path.resolve(选项.根)
+  : process.env.TANSHENG_ROOT
+    ? path.resolve(process.env.TANSHENG_ROOT)
+    : 代码根;
+const 配置路径 = 选项.配置
+  ? path.resolve(选项.配置)
+  : process.env.TANSHENG_CONFIG
+    ? path.resolve(process.env.TANSHENG_CONFIG)
+    : path.join(根, "config", "本机.json");
+
+let 设置;
+try {
+  设置 = 读设置({ 代码根, 根, 配置路径, 环境: process.env });
+} catch (错误) {
+  console.error(`看门狗设置读不了：${错误?.message ?? 错误}`);
+  process.exit(2);
+}
+
+let 结果;
+try {
+  结果 = await 换会话({
+    板块: 选项.板块,
+    go: 选项.go,
+    force: 选项.force,
+    根,
+    代码根,
+    配置路径,
+    设置,
+  });
+} catch (错误) {
+  console.error(`换会话没做成：${错误?.message ?? 错误}`);
+  process.exit(1);
+}
+process.exitCode = 结果.码;

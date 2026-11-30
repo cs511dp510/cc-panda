@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// 看和点发送「待发」里的对外消息。现在通道没接：点完只改状态、记台账，不真发。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 项目根 = path.resolve(path.dirname(本文件), "..");
+
+const 用法 = `用法：
+  bin/outbox                          列出 共享/待发/ 里的消息
+  bin/outbox <文件>                   看这一条
+  bin/outbox <文件> --发              主人同意发：改状态并记台账（通道未接，不真发）
+  bin/outbox --根 <项目根> [...]      指定项目根（测试用）
+`;
+
+function 拆参数(参数) {
+  const 结果 = { 文件: null, 发: false, 根: null, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--发") 结果.发 = true;
+    else if (项 === "--根") 结果.根 = 参数[++序];
+    else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else if (项.startsWith("-")) throw new Error(`不认识的参数：${项}`);
+    else if (结果.文件 === null) 结果.文件 = 项;
+    else throw new Error(`多了参数：${项}`);
+  }
+  return 结果;
+}
+
+function 读文本(路径) {
+  try {
+    return fs.readFileSync(路径, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function 写文本(路径, 文本) {
+  fs.mkdirSync(path.dirname(路径), { recursive: true });
+  fs.writeFileSync(路径, 文本, "utf8");
+}
+
+function 取字段(文本, 名) {
+  const 匹配 = new RegExp(`^${名}：(.*)$`, "m").exec(文本 ?? "");
+  return 匹配 ? 匹配[1].trim() : "";
+}
+
+function 取内容(文本) {
+  const 位置 = String(文本 ?? "").indexOf("内容：");
+  if (位置 < 0) return "";
+  return String(文本).slice(位置 + "内容：".length).replace(/^\r?\n/, "").trim();
+}
+
+function 相对(根, 文件) {
+  return path.relative(根, 文件).split(path.sep).join("/");
+}
+
+function 列待发(待发目录) {
+  let 项们 = [];
+  try {
+    项们 = fs.readdirSync(待发目录, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return 项们
+    .filter((项) => 项.isFile() && 项.name.endsWith(".md"))
+    .map((项) => path.join(待发目录, 项.name))
+    .sort((甲, 乙) => path.basename(乙).localeCompare(path.basename(甲), "zh"));
+}
+
+function 找文件(根, 待发目录, 值) {
+  const 候选 = [];
+  if (path.isAbsolute(值)) {
+    候选.push(path.normalize(值));
+  } else {
+    候选.push(path.resolve(根, 值));
+    候选.push(path.resolve(待发目录, 值));
+  }
+  const 待发真 = fs.existsSync(待发目录) ? fs.realpathSync(待发目录) : path.resolve(待发目录);
+  for (const 文件 of 候选) {
+    if (!fs.existsSync(文件)) continue;
+    const 真 = fs.realpathSync(文件);
+    if (!(真 === 待发真 || 真.startsWith(待发真 + path.sep))) {
+      throw new Error(`只能处理 共享/待发/ 里的文件：${值}`);
+    }
+    return 真;
+  }
+  throw new Error(`找不到待发文件：${值}`);
+}
+
+function 主函数() {
+  let 选项;
+  try {
+    选项 = 拆参数(process.argv.slice(2));
+  } catch (错误) {
+    console.error(错误.message);
+    console.error(用法);
+    return 2;
+  }
+  if (选项.帮助) {
+    console.log(用法);
+    return 0;
+  }
+
+  const 根 = path.resolve(选项.根 ?? process.env.TANSHENG_ROOT ?? 项目根);
+  const 待发目录 = path.join(根, "共享", "待发");
+  const 台账 = path.join(根, "共享", "台账", "对外消息.jsonl");
+
+  if (!选项.文件) {
+    const 文件们 = 列待发(待发目录);
+    if (文件们.length === 0) {
+      console.log("没有待发。");
+      return 0;
+    }
+    console.log(`待发 ${文件们.length} 条：`);
+    for (const 文件 of 文件们) {
+      const 文本 = 读文本(文件) ?? "";
+      console.log("");
+      console.log(`- ${path.basename(文件)}`);
+      console.log(`  ${取字段(文本, "状态") || "（没写状态）"} · ${取字段(文本, "平台") || "（没写平台）"} → ${取字段(文本, "发给谁") || "（没写发给谁）"}`);
+      console.log(`  时间：${取字段(文本, "时间") || "（没写时间）"}`);
+    }
+    return 0;
+  }
+
+  let 文件;
+  try {
+    文件 = 找文件(根, 待发目录, 选项.文件);
+  } catch (错误) {
+    console.error(错误.message);
+    return 1;
+  }
+
+  const 文本 = 读文本(文件) ?? "";
+  if (!文本.trim()) {
+    console.error(`待发文件是空的：${相对(根, 文件)}`);
+    return 1;
+  }
+
+  if (!选项.发) {
+    console.log(文本);
+    console.log(`\n要同意发，运行：bin/outbox ${相对(根, 文件)} --发`);
+    return 0;
+  }
+
+  const 第一行 = 文本.split(/\r?\n/)[0].trim();
+  if (第一行 === "状态：主人同意发") {
+    console.log(`这条已经同意过了：${相对(根, 文件)}`);
+    return 0;
+  }
+  if (第一行 !== "状态：待发") {
+    console.error(`这条状态不是「待发」，先不改：${第一行}`);
+    return 1;
+  }
+
+  const 平台 = 取字段(文本, "平台");
+  const 给谁 = 取字段(文本, "发给谁");
+  const 内容 = 取内容(文本);
+  const 行们 = 文本.split(/\r?\n/);
+  行们[0] = "状态：主人同意发";
+  写文本(文件, 行们.join("\n"));
+
+  const 记录 = {
+    时间: new Date().toISOString(),
+    文件: 相对(根, 文件),
+    平台,
+    给谁,
+    内容,
+    状态: "已同意，通道未接",
+  };
+  try {
+    fs.mkdirSync(path.dirname(台账), { recursive: true });
+    fs.appendFileSync(台账, `${JSON.stringify(记录)}\n`, "utf8");
+  } catch (错误) {
+    console.error(`台账没写进去：${错误.message}`);
+    return 1;
+  }
+
+  console.log(`已同意：${相对(根, 文件)}（通道未接，没有真发）`);
+  return 0;
+}
+
+process.exitCode = 主函数();

@@ -1,0 +1,135 @@
+#!/bin/bash
+# bin/重启：安全重启叹生。
+# 规则（宪法第 6 条）：先看其他板块有没有在干活，有就拒；自己这一轮还没说完，就先延迟几秒。
+#
+# 用法：
+#   bin/重启             默认延迟 8 秒后重启
+#   bin/重启 15          延迟 15 秒
+#   bin/重启 --等 5      最多等 5 分钟，等到没人忙再按原流程重启（到点还忙就退出非 0）
+#   bin/重启 20 --等 5   最多等 5 分钟，空闲后延迟 20 秒再动手（两个参数能一起用）
+#   bin/重启 --试        只做检查，不真重启（验规则用）
+# 可调：
+#   TANSHENG_RESTART_POLL_SEC   等待时每隔几秒查一次，默认 5
+#   TANSHENG_RESTART_BUSY_CMD   只给测试用：一个可执行脚本路径，它的 stdout 当作「列对话」的 JSON
+# 独立跑：nohup bin/重启 &   （脚本会杀掉自己所在的那一轮，必须挂后台）
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+
+# 参数：第一个数字是延时秒数，默认 8；--等 <分钟> 是最多等多久；--试 / -n 只检查不重启
+DELAY=8
+DRY=0
+WAIT_MIN="0"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --试|-n|--dry-run) DRY=1 ;;
+    --等|--wait)
+      if [ $# -lt 2 ]; then
+        echo "--等 后面要跟分钟数，例如：bin/重启 --等 5"
+        exit 2
+      fi
+      WAIT_MIN="$2"
+      shift
+      ;;
+    --等=*|--wait=*)
+      WAIT_MIN="${1#*=}"
+      ;;
+    *[!0-9.]*) ;;                    # 非纯数字忽略
+    *) DELAY="$1" ;;
+  esac
+  shift
+done
+
+# 分钟 → 秒（小数分钟也行，测试里用 0.05 = 3 秒）
+if ! printf '%s' "$WAIT_MIN" | grep -Eq '^[0-9]+([.][0-9]+)?$'; then
+  echo "--等 要跟一个分钟数（可以是小数），例如：bin/重启 --等 5"
+  exit 2
+fi
+WAIT_SEC=$(awk -v m="$WAIT_MIN" 'BEGIN{printf "%d", m*60+0.5}')
+
+# 检查间隔：数字从环境变量来，默认 5 秒，最小 1 秒
+POLL_SEC=$(( ${TANSHENG_RESTART_POLL_SEC:-5} ))
+case "$POLL_SEC" in ''|*[!0-9]*) POLL_SEC=5 ;; esac
+[ "$POLL_SEC" -lt 1 ] && POLL_SEC=1
+
+LABEL="com.tansheng.a4aa66629c"
+U=$(id -u)
+ME="${ME:-板块-锤子}"
+
+# 查有没有「别的对话」在忙（把自己排除——我自己永远在跑，不算别人在干活）
+# 输出：忙的人名，空格分隔；没人忙就是空串。
+查忙() {
+  local JSON
+  if [ -n "${TANSHENG_RESTART_BUSY_CMD:-}" ]; then
+    JSON=$("$TANSHENG_RESTART_BUSY_CMD" 2>/dev/null)
+  else
+    JSON=$(timeout 20 bin/call 发动机.列对话 '{}' 2>/dev/null)
+  fi
+  printf '%s' "$JSON" | ME="$ME" node -e '
+let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+  try{
+    const a=JSON.parse(s);
+    const me=process.env.ME || "";
+    const busy=(Array.isArray(a)?a:[]).filter(x=>x && x.忙===true && (x.名字||"")!==me).map(x=>x.名字||x.对话编号);
+    console.log(busy.join(","));
+  }catch{console.log("")}
+})' 2>/dev/null
+}
+
+# 1. 等空闲（--等 0 就是不等待，查一次，忙就退，跟以前一模一样）
+WAITED=0
+CHECKS=0
+BUSY=""
+while :; do
+  CHECKS=$((CHECKS + 1))
+  BUSY=$(查忙)
+  [ -z "$BUSY" ] && break
+
+  if [ "$WAIT_SEC" -le 0 ]; then
+    echo "有别的对话正在忙：$BUSY"
+    echo "按宪法第 6 条不重启。等它们说完，或者先跟主人说一声。"
+    exit 1
+  fi
+
+  if [ "$WAITED" -ge "$WAIT_SEC" ]; then
+    echo "等了 ${WAIT_MIN} 分钟仍有人忙：$BUSY"
+    echo "按宪法第 6 条不重启。等它们说完，或者先跟主人说一声。"
+    exit 1
+  fi
+
+  STEP=$POLL_SEC
+  [ $((WAITED + STEP)) -gt "$WAIT_SEC" ] && STEP=$((WAIT_SEC - WAITED))
+  [ "$STEP" -lt 1 ] && STEP=1
+  echo "第 $CHECKS 次检查，还忙：${BUSY}，再等 $STEP 秒（最多等 ${WAIT_MIN} 分钟，已等 ${WAITED} 秒）"
+  sleep "$STEP"
+  WAITED=$((WAITED + STEP))
+done
+
+if [ "$DRY" = "1" ]; then
+  if [ "$CHECKS" -gt 1 ]; then
+    echo "试运行：等到没人忙了（查了 $CHECKS 次，等了 ${WAITED} 秒）；真要重启的话会延迟 ${DELAY} 秒再动手。"
+  else
+    echo "试运行：没有别的对话在忙；真要重启的话会延迟 ${DELAY} 秒再动手。"
+  fi
+  exit 0
+fi
+
+# 2. 延迟：让当前这一轮（包括我自己）说完
+if [ "$CHECKS" -gt 1 ]; then
+  echo "等到没人忙了（查了 $CHECKS 次，等了 ${WAITED} 秒）；${DELAY} 秒后重启（这一轮还来得及说完）..."
+else
+  echo "没有别的对话在忙；${DELAY} 秒后重启（这一轮还来得及说完）..."
+fi
+sleep "$DELAY"
+
+# 3. 重启 + 验
+{
+  echo "=== 重启前 $(date '+%F %T')"
+  echo "端口持有者: $(lsof -nP -iTCP:47873 -sTCP:LISTEN 2>/dev/null | tail -1 | awk '{print $2}')"
+  launchctl kickstart -k "gui/$U/$LABEL" 2>&1
+  for i in $(seq 1 90); do nc -z 127.0.0.1 47873 2>/dev/null && break; sleep 1; done
+  sleep 6
+  echo "=== 重启后 $(date '+%F %T')"
+  echo "端口持有者: $(lsof -nP -iTCP:47873 -sTCP:LISTEN 2>/dev/null | tail -1 | awk '{print $2}')"
+  launchctl list | grep tansheng
+} | tee "data/重启报告-$(date '+%Y%m%d-%H%M%S').txt"

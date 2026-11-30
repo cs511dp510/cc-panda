@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+# 【已弃用（2026-11-06，主人定）：现在用 Orca 派活（orca worktree create --agent opencode），由 Claude 验证后手动合。
+# 这个脚本留着不删，仍然能用，但没有总时长上限，不要拿它跑长活。】
+#
+# 派单：把一份任务单交给 opencode，在副本里干完，测试全过就自动合回主目录。
+#
+# 用法：
+#   bin/dispatch 任务/01-骨架.md          派给 opencode，干完检查、合
+#   bin/dispatch 任务/01-骨架.md --check  不派活，只对已有的副本做检查、合（opencode 干完后补救用）
+#
+# 自动合的条件（AGENTS.md「怎么分工干活」）：
+#   1. 副本里有新提交，而且没有没提交的改动
+#   2. bin/test 最后一行是「全部通过」（bin/test 里含每个插件的自检）
+#   3. 没改受保护的文件：AGENTS.md、CLAUDE.md、docs/需求与设计.md、本脚本、四样底座
+# 不满足就停下，副本留着，交给 Claude 看。
+#
+# 派给 opencode 最多试 3 次：
+#   - 日志里出现「socket connection was closed」→ 断线，杀掉整个进程组重试
+#   - 日志连着「卡住分钟」分钟没变 → 卡住，杀掉整个进程组重试
+#   - opencode 自己退出 → 不重试，直接去检查
+#   - 3 次都中断 → 停下，原因写「opencode 连续 3 次中断」
+# 重试时接着用原副本，提示词前面加一句「接着做，不要从头重来」。
+#
+# 三个出口（合入成功 / stop / 意外退出）都会调 bin/notify 弹一条通知。
+# （bash 的变量名不能用中文，所以变量是英文，提示文字是中文。）
+
+set -uo pipefail
+
+# opencode 在副本里干活时不许自己调派单脚本（它曾经自己合过自己）。合并只由外层这次派单来做。
+if [ -n "${TANSHENG_DISPATCHING:-}" ]; then
+  echo "[派单] 拒绝：正在派单中，干活的一方不许自己调 bin/dispatch。做完提交就行，检查和合并由外层来做。" >&2
+  exit 3
+fi
+
+MODEL="opencode-go/deepseek-v4.1-flash"
+
+# 在终端里手动跑时提醒一句（脚本、测试里不输出）。
+if [ -t 2 ]; then
+  echo "[派单] 这个脚本已弃用：现在用 Orca 派活（orca worktree create --agent opencode），由 Claude 验证后手动合；它没有总时长上限。" >&2
+fi
+
+# 重试节奏。测试里把间隔和卡住时间改小，不用真等 10 分钟。
+CHECK_SEC="${TANSHENG_CHECK_SEC:-60}"
+STALL_MIN="${TANSHENG_STALL_MIN:-10}"
+case "${CHECK_SEC}" in
+  ''|0|0.0|*[!0-9.]*) CHECK_SEC=60 ;;
+esac
+case "${STALL_MIN}" in
+  ''|*[!0-9.]*) STALL_MIN=10 ;;
+esac
+STALL_SEC="$(awk -v m="${STALL_MIN}" 'BEGIN { printf "%d", m * 60 }' 2>/dev/null)"
+case "${STALL_SEC}" in
+  ''|*[!0-9]*) STALL_SEC=600 ;;
+esac
+[ "${STALL_SEC}" -ge 1 ] || STALL_SEC=1
+
+# 受保护的路径（前缀匹配）：规矩、需求文档、本脚本、四样底座。
+# 名字照任务单：快照退回 = 插件/快照/（02），硬底线 = 插件/硬底线/（02），
+# 总宪法 = 宪法/ 和 插件/宪法/（03），看门狗 = 插件/看门狗/（05）。
+# 碰到这些不自动合：停下交给 Claude 审，再由主人点头（AGENTS.md：碰底座先问主人）。
+PROTECTED=(
+  "AGENTS.md"
+  "CLAUDE.md"
+  "docs/需求与设计.md"
+  "bin/dispatch"
+  "插件/快照/"
+  "插件/硬底线/"
+  "插件/看门狗/"
+  "插件/宪法/"
+  "宪法/"
+)
+
+# 界面程序本身（外壳、窗口、内置面板）：不用等点头，测试过了直接合，合完告诉主人改了什么（主人 2026-11-17 改口径）。
+UI_PROTECTED=(
+  "界面/外壳/"
+  "界面/窗口/"
+  "界面/面板/"
+)
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}" || exit 1
+
+# ---------- 通知：三个出口各一次，意外退出用 trap 兜底 ----------
+NOTIFIED=0
+TASK_LABEL="本次派单"
+notify_once() {
+  NOTIFIED=1
+  if [ -x "${ROOT}/bin/notify" ]; then
+    "${ROOT}/bin/notify" "$1" "$2" || true
+  fi
+}
+on_exit() {
+  local code=$?
+  if [ "${NOTIFIED}" -eq 0 ]; then
+    notify_once "派单异常退出" "${TASK_LABEL} 意外退出（退出码 ${code}）"
+  fi
+}
+trap on_exit EXIT
+
+say() { printf '[派单] %s\n' "$*"; }
+# 停下等审的记录：界面「要你处理」只认这里（主人 2026-11-03：别把正在干活、早合完的副本也列进去）。
+# 一张单一个文件 data/派单/等审/<名>.json；重新派、合入成功时划掉。分支已合进主目录的，界面那边也会自己跳过。
+mark_waiting() {
+  [ -n "${NAME:-}" ] && [ -n "${ROOT:-}" ] || return 0
+  mkdir -p "${ROOT}/data/派单/等审"
+  node -e '
+    const fs=require("fs"),[f,名,因,副本,枝,基]=process.argv.slice(1);
+    let 图=[];try{图=require("child_process").execFileSync("git",["-C",副本,"-c","core.quotepath=false","diff","--name-only",基,枝],{encoding:"utf8"}).split("\n").filter(x=>/^docs\/界面\/截图\/.+\.png$/.test(x))}catch{}
+    fs.writeFileSync(f,JSON.stringify({名字:名,原因:因,时间:new Date().toISOString(),副本:副本,分支:枝,截图们:图},null,2));
+  ' "${ROOT}/data/派单/等审/${NAME}.json" "${NAME}" "$*" "${WT:-}" "${BRANCH:-}" "${BASE:-HEAD}" 2>/dev/null || true
+}
+clear_waiting() { [ -n "${NAME:-}" ] && rm -f "${ROOT}/data/派单/等审/${NAME}.json"; return 0; }
+
+stop() {
+  mark_waiting "$*"
+  printf '[派单] 停下：%s\n' "$*" >&2
+  printf '[派单] 副本留在：%s，交给 Claude 看。\n' "${WT:-（还没建）}" >&2
+  notify_once "派单停下" "${TASK_LABEL} 停下了：$*"
+  exit 1
+}
+
+[ $# -ge 1 ] || { echo "用法：bin/dispatch 任务/<编号>-<标题>.md [--check]"; exit 2; }
+TASK="$1"
+CHECK_ONLY=0
+[ "${2:-}" = "--check" ] && CHECK_ONLY=1
+
+NAME="$(basename "${TASK}" .md)"
+# 通知里用短编号，例如「02 已合入」「02 停下了：…」
+TASK_LABEL="${NAME%%-*}"
+
+[ -f "${TASK}" ] || stop "找不到任务单：${TASK}"
+# 任务单必须已经提交，副本里才看得到
+git ls-files --error-unmatch "${TASK}" >/dev/null 2>&1 || stop "任务单还没提交：${TASK}"
+
+BRANCH="任务/${NAME}"
+WT="${ROOT}/.副本/${NAME}"
+LOGDIR="${ROOT}/data/派单"
+clear_waiting  # 重新派这张单：上次的等审记录作废
+mkdir -p "${LOGDIR}"
+LOG="${LOGDIR}/${NAME}-$(date +%Y%m%d-%H%M%S).log"
+
+# ---------- 1. 建副本 ----------
+# 同名分支已经合进主目录、副本也收掉了：说明这张单做完了，不复用旧分支重来
+if [ ! -d "${WT}" ] && git rev-parse --verify --quiet "refs/heads/${BRANCH}" >/dev/null \
+   && git merge-base --is-ancestor "${BRANCH}" HEAD; then
+  stop "这张单已经合过了（分支 ${BRANCH}）。要重做就换一个编号写新单。"
+fi
+if [ -d "${WT}" ]; then
+  say "副本已经在了，接着用：${WT}"
+else
+  [ ${CHECK_ONLY} -eq 1 ] && stop "--check 需要已有的副本"
+  git worktree add -b "${BRANCH}" "${WT}" HEAD >/dev/null 2>&1 \
+    || git worktree add "${WT}" "${BRANCH}" >/dev/null 2>&1 \
+    || stop "建副本失败"
+  say "建好副本：${WT}（分支 ${BRANCH}）"
+fi
+BASE="$(git merge-base HEAD "${BRANCH}")"
+
+# ---------- 2. 派给 opencode：最多 3 次，断了/卡住了自动重派 ----------
+if [ ${CHECK_ONLY} -eq 0 ]; then
+  say "派给 opencode（${MODEL}），过程记在：${LOG}"
+  PROMPT="你在一个 git 副本里干活，当前目录就是项目根。先读 AGENTS.md，再读 docs/pi接口速查.md。要查 pi 的用法，先看速查和它点名的文件；速查里没有的才去翻 node_modules。再照任务单 ${TASK} 一口气做完：自己写、自己跑测试、没过自己改，中间不要停下来问。只用 git add 具体文件，在这个副本里分小步提交。不要改 AGENTS.md、CLAUDE.md、docs/需求与设计.md、bin/dispatch；不要运行 bin/dispatch，也不要合并分支，检查和合并由外层来做。做完在任务单末尾写「做完记录」并提交。最后跑一次 bin/test，最后一行应是「全部通过」。"
+  RETRY_PREFIX='上次中断了。先看 `git log` 和任务单末尾的做完记录，接着做，不要从头重来。'
+
+  # 起一个能整组杀掉的后台进程：
+  #   有 setsid 就用 setsid（Linux 常见）；没有就请 perl 调 setpgrp（Mac 自带 perl）。
+  # 两种做法都保证这个进程是进程组组长，所以「组号 = 进程号」，
+  # 杀的时候用 kill -- -<进程号>，它拉起的子进程会一起杀掉，不留孤儿。
+  start_attempt() {
+    local prompt="$1"
+    cd "${WT}" || exit 1
+    export TANSHENG_DISPATCHING=1
+    if command -v setsid >/dev/null 2>&1; then
+      exec setsid opencode run --standalone --auto -m "${MODEL}" --title "${NAME}" -f "${TASK}" "${prompt}"
+    fi
+    if command -v perl >/dev/null 2>&1; then
+      exec perl -e 'setpgrp(0,0); exec @ARGV or die "起不来：$!"' -- \
+        opencode run --standalone --auto -m "${MODEL}" --title "${NAME}" -f "${TASK}" "${prompt}"
+    fi
+    echo "[派单] 这台机器没有 setsid 也没有 perl，起不了能整组杀掉的进程。" >&2
+    exit 127
+  }
+
+  file_size() { wc -c < "${LOG}" | tr -d '[:space:]'; }
+  # 只看「这一轮」的输出里有没有断线，别被上一轮的日志骗了
+  attempt_has_socket_closed() {
+    local start="$1"
+    tail -c +"$((start + 1))" "${LOG}" | grep -q "socket connection was closed"
+  }
+  kill_group() {
+    local pid="$1"
+    local i=0
+    # 按「进程组还在不在」判断，不只看组长：组长先退出、子进程还留着时也要一起收掉
+    if kill -0 -- "-${pid}" 2>/dev/null; then
+      kill -TERM -- "-${pid}" 2>/dev/null || true
+      while kill -0 -- "-${pid}" 2>/dev/null && [ "${i}" -lt 20 ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+      if kill -0 -- "-${pid}" 2>/dev/null; then
+        kill -KILL -- "-${pid}" 2>/dev/null || true
+      fi
+    fi
+    wait "${pid}" 2>/dev/null || true
+  }
+
+  ATTEMPT=0
+  REASON="首次"
+  INTERRUPT=""
+  while [ "${ATTEMPT}" -lt 3 ]; do
+    ATTEMPT=$((ATTEMPT + 1))
+    printf '===== 第 %d 次（原因：%s）=====\n' "${ATTEMPT}" "${REASON}" >>"${LOG}"
+
+    PROMPT_THIS="${PROMPT}"
+    if [ "${ATTEMPT}" -gt 1 ]; then
+      PROMPT_THIS="${RETRY_PREFIX} ${PROMPT}"
+    fi
+
+    START_OFFSET="$(file_size)"
+    say "第 ${ATTEMPT} 次开始（原因：${REASON}）"
+    start_attempt "${PROMPT_THIS}" >>"${LOG}" 2>&1 &
+    OPENCODE_PID=$!
+
+    SIZE="$(file_size)"
+    LAST_CHANGE="$(date +%s)"
+    INTERRUPT=""
+    while kill -0 "${OPENCODE_PID}" 2>/dev/null; do
+      sleep "${CHECK_SEC}"
+      if attempt_has_socket_closed "${START_OFFSET}"; then
+        INTERRUPT="断线"
+        break
+      fi
+      NOW_SIZE="$(file_size)"
+      if [ "${NOW_SIZE}" != "${SIZE}" ]; then
+        SIZE="${NOW_SIZE}"
+        LAST_CHANGE="$(date +%s)"
+      elif [ $(( $(date +%s) - LAST_CHANGE )) -ge "${STALL_SEC}" ]; then
+        INTERRUPT="卡住"
+        break
+      fi
+    done
+
+    if [ -n "${INTERRUPT}" ]; then
+      say "第 ${ATTEMPT} 次中断（原因：${INTERRUPT}），杀掉整个进程组"
+      printf '[派单] 第 %d 次中断（原因：%s），已杀进程组\n' "${ATTEMPT}" "${INTERRUPT}" >>"${LOG}"
+      kill_group "${OPENCODE_PID}"
+    else
+      wait "${OPENCODE_PID}" 2>/dev/null
+      CODE=$?
+      say "opencode 自己结束（退出码 ${CODE}）"
+      # 进程退出前可能刚好吐了断线、还没来得及轮询到
+      if attempt_has_socket_closed "${START_OFFSET}"; then
+        INTERRUPT="断线"
+        say "日志里有断线记录，重试"
+      fi
+    fi
+
+    if [ -z "${INTERRUPT}" ]; then
+      break
+    fi
+    REASON="${INTERRUPT}"
+  done
+
+  if [ -n "${INTERRUPT}" ] && [ "${ATTEMPT}" -ge 3 ]; then
+    stop "opencode 连续 3 次中断"
+  fi
+fi
+
+# ---------- 3. 检查 ----------
+cd "${WT}" || stop "进不去副本"
+
+[ -n "$(git log --oneline "${BASE}..${BRANCH}")" ] || stop "副本里没有新提交"
+[ -z "$(git status --porcelain)" ] || stop "副本里还有没提交的改动：$(git -c core.quotepath=false status --porcelain | head -5 | tr '\n' ' ')"
+
+CHANGED="$(git -c core.quotepath=false diff --name-only "${BASE}" "${BRANCH}")"
+while IFS= read -r f; do
+  [ -n "${f}" ] || continue
+  for p in "${PROTECTED[@]}"; do
+    [[ "${f}" == "${p}"* ]] && stop "改到了受保护的文件：${f}"
+  done
+  for p in "${UI_PROTECTED[@]}"; do
+    [[ "${f}" == "${p}"* ]] && stop "改了界面程序（${f}），截图给主人看，点头才合"
+  done
+done <<<"${CHANGED}"
+
+[ -x bin/test ] || stop "副本里没有可执行的 bin/test"
+say "副本里跑全部测试……"
+OUT="$(bin/test 2>&1)"; CODE=$?
+printf '%s\n' "${OUT}" >>"${LOG}"
+LAST="$(printf '%s\n' "${OUT}" | sed '/^[[:space:]]*$/d' | tail -n 1)"
+{ [ ${CODE} -eq 0 ] && [ "${LAST}" = "全部通过" ]; } || stop "测试没过（退出码 ${CODE}，最后一行：${LAST}）"
+say "测试全过"
+
+# ---------- 4. 合回主目录 ----------
+cd "${ROOT}" || exit 1
+# 主目录里有没提交的改动、又正好碰到这次要合的文件，就不合
+DIRTY="$(git -c core.quotepath=false status --porcelain | sed 's/^...//')"
+if [ -n "${DIRTY}" ]; then
+  OVERLAP="$(comm -12 <(printf '%s\n' "${DIRTY}" | sort) <(printf '%s\n' "${CHANGED}" | sort))"
+  [ -z "${OVERLAP}" ] || stop "主目录里这些文件有没提交的改动，跟这次要合的重叠：${OVERLAP}"
+fi
+git merge --no-ff "${BRANCH}" -m "合入 ${BRANCH}（测试全过，自动合）" >>"${LOG}" 2>&1 \
+  || { git merge --abort 2>/dev/null; stop "合并有冲突，已撤回合并"; }
+
+say "已合回主目录：$(git log --oneline -1)"
+say "改了 $(printf '%s\n' "${CHANGED}" | grep -c .) 个文件；过程见 ${LOG}"
+# 副本是临时的，分支留着，合完就收掉副本
+clear_waiting
+git worktree remove "${WT}" >/dev/null 2>&1 && say "副本已收掉（分支 ${BRANCH} 保留）"
+notify_once "派单完成" "${TASK_LABEL} 已合入，测试全过"
+exit 0

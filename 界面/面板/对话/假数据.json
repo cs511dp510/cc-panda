@@ -1,0 +1,524 @@
+{
+  "板块": [
+    {
+      "名字": "脑壳",
+      "文件夹": "脑壳",
+      "对话编号": "演示-脑壳",
+      "状态": "在",
+      "忙": false,
+      "占用": {
+        "百分比": 34
+      },
+      "最近一句": "先对齐：要做成什么样，做完怎么验？"
+    },
+    {
+      "名字": "锤子",
+      "文件夹": "锤子",
+      "对话编号": "演示-锤子",
+      "状态": "在",
+      "忙": true,
+      "占用": {
+        "百分比": 62
+      },
+      "最近一句": "副本里跑测试，31 项已经过了。"
+    },
+    {
+      "名字": "版本之子",
+      "文件夹": "版本之子",
+      "对话编号": "演示-版本之子",
+      "状态": "在",
+      "忙": true,
+      "占用": {
+        "百分比": 18
+      },
+      "最近一句": "巡检磁盘，清掉旧缓存。"
+    },
+    {
+      "名字": "复盘",
+      "文件夹": "复盘",
+      "对话编号": "演示-复盘",
+      "状态": "在",
+      "忙": false,
+      "占用": {
+        "百分比": 9
+      },
+      "最近一句": "今天没有新的私人资料要整理。"
+    }
+  ],
+  "对话们": {
+    "脑壳": [
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "帮我把参考项目工作台研究一下，看看哪些做法能直接搬过来。",
+        "时间": "2026-11-03T09:05:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "先对齐：要的是哪些做法能搬、怎么搬，每条有出处和改法就算完，对吗？",
+        "时间": "2026-11-03T09:06:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "对，不用写代码。",
+        "时间": "2026-11-03T09:07:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "记对齐 参考项目研究",
+        "时间": "2026-11-03T09:08:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "拆活 2 块，给锤子和版本之子",
+        "时间": "2026-11-03T09:08:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "拆成两块派出去了：锤子整理四个场景的面板清单，版本之子准备环境。版本之子已经交回，锤子还在做，回来我整体验一遍再告诉你。",
+        "时间": "2026-11-03T09:09:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "【你上一句之后的动静】（共 5 条）\n- 15:02 · 心声 · 锤子：结果：动静插件的自检和界面接口测试都过了，已经提交。\n- 15:08 · 任务池 · 脑壳：任务-51 · 待领：对话面板把附在主人话前面的动静折成小标签\n- 15:12 · 给主人 · 版本之子：提醒：备份已经 2 天没更新，等你点头再跑。\n- 15:15 · 通知板 · 复盘：今天整理了 3 份私人资料，没有要你处理的。\n- 15:18 · 心声 · 脑壳：结果：任务 49、50 都合入了，界面要重开一次才看得到新面板。\n【主人说】\n那就把面板上这段折起来吧，别看着像我自己发的一大段。",
+        "时间": "2026-11-07T15:20:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "**发生了什么**：动静插件已经把你上一句之后的动静包在你每句话前面交给脑壳了，开关还关着。\n\n**为什么**：任务 50 是这么定的，让脑壳先报你不在时叹生里发生的事，再回你的话。\n\n**影响**：对话记录里存的是整段，面板现在把它全画在你自己的气泡里，看着像你自己发的一大段。\n\n**建议**：面板只画你的原话，动静折成气泡上方一个小标签，点开才看。这就是任务 51。\n\n折起来以后，气泡里只剩你那句「那就把面板上这段折起来吧」，动静收成一行「附了 5 条动静 ▸」，点开再展开。面板设置里有三档：收起、展开、不显示，默认收起。",
+        "时间": "2026-11-07T15:21:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "这两张图你看下，第二张是我照着做的草图。",
+        "时间": "2026-11-07T15:24:00+08:00",
+        "图片": [
+          {
+            "数据": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27150%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%234a7fd0%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23c9a04a%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%27240%27%20height%3D%27150%27%20fill%3D%27url%28%23g%29%27%2F%3E%3Ccircle%20cx%3D%27170%27%20cy%3D%2755%27%20r%3D%2732%27%20fill%3D%27%23f4e6c8%27%20opacity%3D%270.9%27%2F%3E%3Ctext%20x%3D%2718%27%20y%3D%27132%27%20font-family%3D%27sans-serif%27%20font-size%3D%2718%27%20fill%3D%27%23ffffff%27%3E%E5%81%87%E6%95%B0%E6%8D%AE%20%C2%B7%20%E5%9B%BE%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "媒体类型": "image/svg+xml",
+            "文件名": "工作台草图-1.svg"
+          },
+          {
+            "数据": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27150%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%234a7fd0%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23c9a04a%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%27240%27%20height%3D%27150%27%20fill%3D%27url%28%23g%29%27%2F%3E%3Ccircle%20cx%3D%27170%27%20cy%3D%2755%27%20r%3D%2732%27%20fill%3D%27%23f4e6c8%27%20opacity%3D%270.9%27%2F%3E%3Ctext%20x%3D%2718%27%20y%3D%27132%27%20font-family%3D%27sans-serif%27%20font-size%3D%2718%27%20fill%3D%27%23ffffff%27%3E%E5%81%87%E6%95%B0%E6%8D%AE%20%C2%B7%20%E5%9B%BE%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "媒体类型": "image/svg+xml",
+            "文件名": "工作台草图-2.svg"
+          }
+        ]
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "两张都看到了：左边是工作台草图，右边是照第一张的草图。缩略图点开能看大图，按 Esc 或者点空白关掉。",
+        "时间": "2026-11-07T15:25:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "这张好像丢了？",
+        "时间": "2026-11-07T15:26:00+08:00",
+        "图片": [
+          {
+            "路径": "图片/已经删掉的截图.png",
+            "文件名": "已经删掉的截图.png"
+          }
+        ]
+      }
+    ],
+    "锤子": [
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "收到脑壳的派单：整理参考项目四个场景的面板清单。先读 01-场景模式。",
+        "时间": "2026-11-03T09:12:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "read 01-场景模式/面板类型总览.md",
+        "时间": "2026-11-03T09:13:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "grep renderers{ 24 处",
+        "时间": "2026-11-03T09:14:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "24 种面板，分 7 族。我在副本里写清单，顺手给每种标能搬、要改还是不要。",
+        "时间": "2026-11-03T09:20:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "write 项目记忆/参考项目研究.md",
+        "时间": "2026-11-03T09:28:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "bash bin/test 31 / 44 在跑",
+        "时间": "2026-11-03T09:29:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "对话面板那块写细一点。",
+        "时间": "2026-11-03T09:33:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "好，对话面板单独列一节：三个字段、口子、怎么换模型。",
+        "时间": "2026-11-03T09:34:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "## 已经把清单整理好了\n\n**结论**：能直接搬的有 3 个。\n\n- 第一个\n- 第二个\n\n> 这一句是引用。\n\n行内代码 `bin/test`，还有[一个链接](https://example.com)。\n\n```js\nconsole.log(\"你好\");\n```\n\n| 面板 | 能不能搬 |\n|---|---|\n| 对话 | 能 |\n| 台账 | 要改 |\n\n<script>alert(\"不该执行\")</script>",
+        "思考": "先看清单，再按能搬、要改、不要分三档。",
+        "思考秒数": 8,
+        "时间": "2026-11-03T09:35:00+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 1 块再对一下细节。",
+        "时间": "2026-11-03T09:36:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 1 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:36:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 2 块再对一下细节。",
+        "时间": "2026-11-03T09:36:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 2 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:36:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 3 块再对一下细节。",
+        "时间": "2026-11-03T09:37:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 3 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:37:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 4 块再对一下细节。",
+        "时间": "2026-11-03T09:37:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 4 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:37:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 5 块再对一下细节。",
+        "时间": "2026-11-03T09:38:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 5 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:38:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 6 块再对一下细节。",
+        "时间": "2026-11-03T09:38:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 6 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:38:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 7 块再对一下细节。",
+        "时间": "2026-11-03T09:39:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 7 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:39:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 8 块再对一下细节。",
+        "时间": "2026-11-03T09:39:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 8 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:39:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 9 块再对一下细节。",
+        "时间": "2026-11-03T09:40:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 9 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:40:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 10 块再对一下细节。",
+        "时间": "2026-11-03T09:40:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 10 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:40:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 11 块再对一下细节。",
+        "时间": "2026-11-03T09:41:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 11 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:41:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 12 块再对一下细节。",
+        "时间": "2026-11-03T09:41:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 12 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:41:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 13 块再对一下细节。",
+        "时间": "2026-11-03T09:42:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 13 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:42:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 14 块再对一下细节。",
+        "时间": "2026-11-03T09:42:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 14 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:42:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 15 块再对一下细节。",
+        "时间": "2026-11-03T09:43:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 15 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:43:12+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "第 16 块再对一下细节。",
+        "时间": "2026-11-03T09:43:30+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "第 16 块没问题，按刚才说的那样定了。",
+        "时间": "2026-11-03T09:43:42+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "再帮我查一下 11-04 之后有哪些提交，按文件夹归一下。",
+        "时间": "2026-11-03T09:50:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "",
+        "思考": "先用 git log 把 11-04 之后的提交捞出来，看看一共多少条。",
+        "思考秒数": 4,
+        "时间": "2026-11-03T09:50:04+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "===11-04 04:00 之后的提交===\na1b2c3 11-04 09:12 界面/面板/对话/index.js  修好翻记录\nd4e5f6 11-04 10:03 界面/面板/对话/index.js  中间过程收成一行\n778899 11-04 11:40 界面/面板/对话/假数据.json  补长对话\naa0011 11-04 14:22 插件/界面接口/index.js  对话条数上限\nbb2233 11-05 08:05 界面/外壳/口子/叹生.js  回复流带上思考\ncc4455 11-05 09:31 界面/外壳/口子/叹生.js  不再跳掉只有思考的消息\ndd6677 11-05 10:48 界面/面板/对话/index.js  工具结果按记录顺序摆\nee8899 11-05 15:10 测试/面板.test.mjs  对话设置项放宽\nff0011 11-06 08:20 界面/面板/对话/面板.json  加四个开关\n112233 11-06 09:02 界面/面板/对话/index.js  翻到顶多取几条\n223344 11-06 10:15 界面/面板/对话/index.js  回到最新按钮\n334455 11-06 11:30 界面/面板/对话/index.js  不拽人\n445566 11-06 13:44 界面/面板/对话/index.js  中间过程默认收起\n556677 11-06 15:20 界面/面板/对话/假数据.json  补 30 句\n667788 11-07 08:01 界面/外壳/面板运行器/runner.mjs  回复流带上思考\n778899 11-07 08:40 界面/面板/对话/index.js  修上个单的漏\n889900 11-07 09:15 界面/面板/对话/index.js  工具结果先露两行\n99aabb 11-07 09:50 界面/面板/对话/index.js  展开后按先后列步骤\naabbcc 11-07 10:26 界面/面板/对话/index.js  翻记录保持位置\nbbccdd 11-07 11:09 界面/面板/对话/index.js  回到最新自动隐藏\nccddee 11-07 13:30 界面/面板/对话/面板.json  版本号\nddeeff 11-07 14:02 界面/面板/对话/假数据.json  长工具输出\neeff00 11-07 15:20 界面/外壳/面板运行器/runner.mjs  钥匙带上思考\nff0011 11-07 16:05 界面/面板/对话/index.js  小组标题不带零\n001122 11-07 16:40 界面/面板/对话/index.js  三行说明\n112233 11-07 17:12 界面/面板/对话/index.js  顺手清掉旧提示\n223344 11-07 17:45 界面/面板/对话/index.js  说话时强制贴底\n334455 11-07 18:10 界面/面板/对话/index.js  别的调用不贴底\n445566 11-07 18:30 界面/面板/对话/index.js  翻页后补高度\n556677 11-07 19:00 界面/面板/对话/index.js  拿全了就不再要\n667788 11-07 19:20 界面/面板/对话/index.js  本地那句留最后\n778899 11-07 19:40 界面/面板/对话/index.js  按时间排序\n889900 11-07 20:00 界面/面板/对话/index.js  收历史不重复\n99aabb 11-07 20:15 界面/面板/对话/index.js  窗口换了重读\naabbcc 11-07 20:30 界面/面板/对话/index.js  收尾",
+        "时间": "2026-11-03T09:50:12+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "",
+        "思考": "提交挺多，按文件夹分组数一下，再挑几条要紧的说。",
+        "思考秒数": 3,
+        "时间": "2026-11-03T09:50:18+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "分组统计：\n界面/面板/对话      18 次\n界面/外壳/口子       2 次\n界面/外壳/面板运行器 2 次\n插件/界面接口        1 次\n测试                 1 次",
+        "时间": "2026-11-03T09:50:24+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "## 11-04 之后的提交\n\n**按文件夹归好了，一共 34 条**：\n\n- `界面/面板/对话`：18 次，翻记录和中间过程都在这\n- `界面/外壳/口子`：2 次，回复流带上只有思考的消息\n- `界面/外壳/面板运行器`：2 次，同上\n- `插件/界面接口`：1 次，对话条数上限\n- `测试`：1 次，对话设置项放宽\n\n> 看下来大头都在对话面板这一块。",
+        "思考": "归纳的时候按文件夹排，先说结论，再列每条做了什么。",
+        "思考秒数": 6,
+        "时间": "2026-11-03T09:50:30+08:00"
+      },
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "演示一下飞书是怎么连上的。",
+        "时间": "2026-11-09T21:10:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "### 飞书四步\n\n下面这块不是代码，是直接跑起来的小演示：四步依次亮起。\n\n```演示\n<style>\n.演-飞书 { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; margin: 2px 0; }\n.演-步 { flex: 1 1 130px; min-width: 0; box-sizing: border-box; border: 1px solid var(--线); border-radius: calc(var(--圆角) * 0.5); padding: 7px 9px; background: color-mix(in srgb, var(--字) 3%, transparent); color: var(--字-淡); opacity: .32; animation: 演-亮 6s ease-in-out infinite; }\n.演-步 b { display: block; color: var(--字); font-weight: 600; }\n.演-步 span { display: block; font-size: calc(var(--字号) * 0.78); word-break: break-all; }\n@keyframes 演-亮 {\n  0% { opacity: .32; border-color: var(--线); }\n  4% { opacity: 1; border-color: var(--强调); }\n  24% { opacity: 1; border-color: var(--强调); }\n  30% { opacity: .32; border-color: var(--线); }\n  100% { opacity: .32; border-color: var(--线); }\n}\n</style>\n<div class=\"演-飞书\">\n  <div class=\"演-步\" style=\"animation-delay: 0s\"><b>① 应用</b><span>建自建应用，拿 app_id</span></div>\n  <div class=\"演-步\" style=\"animation-delay: 1.5s\"><b>② 长连接</b><span>WebSocket 连上飞书</span></div>\n  <div class=\"演-步\" style=\"animation-delay: 3s\"><b>③ 事件</b><span>收到 im.message.receive_v1</span></div>\n  <div class=\"演-步\" style=\"animation-delay: 4.5s\"><b>④ 回复</b><span>把答案发回飞书</span></div>\n</div>\n```\n\n亮到哪一步，就是走到哪一步。",
+        "思考": "用纯 CSS 的 animation-delay 排四步，不用脚本。",
+        "思考秒数": 4,
+        "时间": "2026-11-09T21:10:20+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "这条里的演示块是残缺的，看看会不会白屏：\n\n```demo\n<div class=\"演-坏\"\n```\n\n上面那块坏了，这句照样看得见。",
+        "时间": "2026-11-09T21:11:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "### ① 能点的：点「下一步」\n\n上一块是 CSS 自己亮的，这一块是真脚本：点一下亮下一格，跑到头再从头来。\n\n```演示\n<style>\n.演-游 { display: flex; flex-direction: column; gap: 8px; max-width: 100%; margin: 2px 0; }\n.演-轨 { display: flex; flex-wrap: wrap; gap: 8px; }\n.演-格 { flex: 1 1 130px; min-width: 0; box-sizing: border-box; border: 1px solid var(--线); border-radius: calc(var(--圆角) * 0.5); padding: 7px 9px; background: color-mix(in srgb, var(--字) 3%, transparent); color: var(--字-淡); opacity: .32; transition: opacity .25s ease, border-color .25s ease; }\n.演-格 b { display: block; color: var(--字); font-weight: 600; }\n.演-格 span { display: block; font-size: calc(var(--字号) * 0.78); word-break: break-all; }\n.演-格.演-亮 { opacity: 1; border-color: var(--强调); }\n.演-底 { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }\n.演-下一 { border: 1px solid transparent; border-radius: var(--按钮圆角); background: var(--强调); color: var(--强调字); padding: 5px 12px; font: inherit; font-size: calc(var(--字号) * 0.82); cursor: pointer; }\n.演-数 { color: var(--字-更淡); font-size: calc(var(--字号) * 0.78); }\n</style>\n<div class=\"演-游\">\n  <div class=\"演-轨\">\n    <div class=\"演-格\"><b>① 应用</b><span>建自建应用，拿 app_id</span></div>\n    <div class=\"演-格\"><b>② 长连接</b><span>WebSocket 连上飞书</span></div>\n    <div class=\"演-格\"><b>③ 事件</b><span>收到 im.message.receive_v1</span></div>\n    <div class=\"演-格\"><b>④ 回复</b><span>把答案发回飞书</span></div>\n  </div>\n  <div class=\"演-底\">\n    <button class=\"演-下一\" type=\"button\">下一步</button>\n    <span class=\"演-数\">第 1 步，共 4 步</span>\n  </div>\n</div>\n<script>\n  const 格们 = [...块.querySelectorAll(\".演-格\")];\n  const 数 = 块.querySelector(\".演-数\");\n  let 现在 = 0;\n  const 亮 = () => {\n    格们.forEach((格, 位) => 格.classList.toggle(\"演-亮\", 位 === 现在));\n    数.textContent = `第 ${现在 + 1} 步，共 ${格们.length} 步`;\n  };\n  块.querySelector(\".演-下一\").addEventListener(\"click\", () => {\n    现在 = (现在 + 1) % 格们.length;\n    亮();\n  });\n  亮();\n</script>\n```",
+        "思考": "用脚本绑点击，不用 CSS 定时。",
+        "思考秒数": 3,
+        "时间": "2026-11-09T22:05:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "### ② 能拖的：滑杆调数，图跟着变\n\n拖下面这条滑杆，光球的半径和亮度跟着走（canvas 画的）：\n\n```演示\n<style>\n.演-调 { display: flex; flex-direction: column; gap: 8px; max-width: 100%; margin: 2px 0; }\n.演-画 { display: block; width: 100%; height: 150px; box-sizing: border-box; border: 1px solid var(--线); border-radius: calc(var(--圆角) * 0.5); background: color-mix(in srgb, var(--字) 3%, transparent); }\n.演-排 { display: flex; align-items: center; gap: 9px; }\n.演-排 input { flex: 1 1 auto; min-width: 0; accent-color: var(--强调); }\n.演-值 { min-width: 2.4em; text-align: right; color: var(--字-更淡); font-size: calc(var(--字号) * 0.78); font-variant-numeric: tabular-nums; }\n</style>\n<div class=\"演-调\">\n  <canvas class=\"演-画\" width=\"720\" height=\"300\"></canvas>\n  <div class=\"演-排\"><span class=\"演-值\">45</span><input class=\"演-滑\" type=\"range\" min=\"0\" max=\"100\" value=\"45\" /></div>\n</div>\n<script>\n  const 画 = 块.querySelector(\".演-画\");\n  const 笔 = 画.getContext(\"2d\");\n  const 滑 = 块.querySelector(\".演-滑\");\n  const 值 = 块.querySelector(\".演-值\");\n  const 样式 = getComputedStyle(块);\n  const 取色 = (名, 兜底) => {\n    const 值 = String(样式.getPropertyValue(名) ?? \"\").trim();\n    return 值 && !值.startsWith(\"var(\") ? 值 : 兜底;\n  };\n  const 强调 = 取色(\"--强调\", \"#2f625d\");\n  const 字色 = 取色(\"--字\", \"#1e1c18\");\n  const 画一帧 = () => {\n    const 强 = Number(滑.value) / 100;\n    const 宽 = 画.width;\n    const 高 = 画.height;\n    const 半径 = 24 + 强 * 78;\n    const 心x = 宽 / 2;\n    const 心y = 高 / 2;\n    笔.clearRect(0, 0, 宽, 高);\n    const 光 = 笔.createRadialGradient(心x, 心y, Math.max(1, 半径 * 0.3), 心x, 心y, 半径 * 2.1);\n    光.addColorStop(0, 强调);\n    光.addColorStop(1, \"transparent\");\n    笔.globalAlpha = 0.16 + 强 * 0.62;\n    笔.fillStyle = 光;\n    笔.beginPath();\n    笔.arc(心x, 心y, 半径 * 2.1, 0, Math.PI * 2);\n    笔.fill();\n    笔.globalAlpha = 1;\n    笔.fillStyle = 强调;\n    笔.beginPath();\n    笔.arc(心x, 心y, 半径, 0, Math.PI * 2);\n    笔.fill();\n    笔.globalAlpha = 0.3;\n    笔.strokeStyle = 字色;\n    笔.lineWidth = 2;\n    笔.setLineDash([6, 8]);\n    笔.beginPath();\n    笔.arc(心x, 心y, 半径 * 2.1, 0, Math.PI * 2);\n    笔.stroke();\n    笔.setLineDash([]);\n    笔.globalAlpha = 1;\n  };\n  const 更新 = () => {\n    值.textContent = 滑.value;\n    画一帧();\n  };\n  滑.addEventListener(\"input\", 更新);\n  更新();\n</script>\n```",
+        "思考": "canvas 画光球，range 的 input 事件重画。",
+        "思考秒数": 3,
+        "时间": "2026-11-09T22:06:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "### ③ 引外部库：会转的线框球\n\n这个引了 CDN 上的 three.js（`https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js`）。有网就转，没网只显示一句提示，别的演示照常。\n\n```演示\n<style>\n.演-球框 { position: relative; max-width: 100%; margin: 2px 0; border: 1px solid var(--线); border-radius: calc(var(--圆角) * 0.5); overflow: hidden; background: color-mix(in srgb, var(--字) 3%, transparent); }\n.演-球 { display: block; width: 100%; height: 190px; }\n.演-载 { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; text-align: center; color: var(--字-更淡); font-size: calc(var(--字号) * 0.78); }\n</style>\n<div class=\"演-球框\">\n  <canvas class=\"演-球\"></canvas>\n  <div class=\"演-载\">正在从 CDN 载入 three.js…</div>\n</div>\n<script>\n  const 框子 = 块.querySelector(\".演-球框\");\n  const 画 = 块.querySelector(\".演-球\");\n  const 载 = 块.querySelector(\".演-载\");\n  const 样式 = getComputedStyle(块);\n  const 颜色 = String(样式.getPropertyValue(\"--强调\") ?? \"\").trim() || \"#2f625d\";\n  import(\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\").then((THREE) => {\n    const 宽 = Math.max(160, 框子.clientWidth || 300);\n    const 高 = 190;\n    画.width = 宽;\n    画.height = 高;\n    const 场景 = new THREE.Scene();\n    const 相机 = new THREE.PerspectiveCamera(45, 宽 / 高, 0.1, 100);\n    相机.position.z = 3.3;\n    const 渲染器 = new THREE.WebGLRenderer({ canvas: 画, antialias: true, alpha: true });\n    渲染器.setSize(宽, 高, false);\n    const 球 = new THREE.Mesh(\n      new THREE.IcosahedronGeometry(1.05, 2),\n      new THREE.MeshBasicMaterial({ color: 颜色, wireframe: true, transparent: true, opacity: 0.9 }),\n    );\n    场景.add(球);\n    载.remove();\n    const 转 = () => {\n      if (!画.isConnected) return;\n      球.rotation.y += 0.006;\n      球.rotation.x += 0.0021;\n      渲染器.render(场景, 相机);\n      requestAnimationFrame(转);\n    };\n    转();\n  }).catch(() => {\n    载.textContent = \"没连上 CDN（大概没网），three.js 没载上；上面两个演示照常能玩。\";\n  });\n</script>\n```",
+        "思考": "引 CDN 的 three.js，载不上就退成一句提示。",
+        "思考秒数": 3,
+        "时间": "2026-11-09T22:07:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "### ④ 坏样本：这块的脚本一跑就抛错\n\n看看是不是只有这一块挂掉：它底上会多一行「这块里的脚本出错了」，其它演示照常能点能拖。\n\n```演示\n<div class=\"演-坏样\" style=\"padding: 7px 9px; border: 1px dashed color-mix(in srgb, var(--字) 22%, transparent); border-radius: calc(var(--圆角) * 0.5); background: color-mix(in srgb, var(--字) 3%, transparent); color: var(--字-淡); font-size: calc(var(--字号) * 0.78);\">这块的脚本故意抛了个错，看看会不会连累别人。</div>\n<script>\n  throw new Error(\"故意炸一个，验一块坏了不连累别的\");\n</script>\n```",
+        "时间": "2026-11-09T22:08:00+08:00"
+      }
+    ],
+    "版本之子": [
+      {
+        "角色": "用户",
+        "原文角色": "user",
+        "文字": "看看磁盘和依赖缓存。",
+        "时间": "2026-11-03T09:10:00+08:00"
+      },
+      {
+        "角色": "工具",
+        "原文角色": "toolResult",
+        "文字": "巡检 磁盘 212 GB 可用",
+        "时间": "2026-11-03T09:20:00+08:00"
+      },
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "巡检完了，清出 2.4 GB，不会碰项目文件。",
+        "时间": "2026-11-03T09:31:00+08:00"
+      }
+    ],
+    "复盘": [
+      {
+        "角色": "板块",
+        "原文角色": "assistant",
+        "文字": "今天没有新的私人资料要整理。",
+        "时间": "2026-11-03T08:40:00+08:00"
+      }
+    ]
+  },
+  "模型": {
+    "提供方": "假",
+    "型号": "假",
+    "名字": "演示模型",
+    "能看图": true,
+    "思考档位": [
+      "off",
+      "low",
+      "medium",
+      "high"
+    ]
+  },
+  "思考": "medium",
+  "按钮结果": {
+    "存附件": {
+      "路径": "data/附件/锤子/2026-11-03/说明.txt"
+    }
+  }
+}

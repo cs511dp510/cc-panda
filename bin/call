@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// 命令行叫能力：bin/call <能力名> '<JSON 参数>'
+// 走正在跑的叹生的本地接口；没在跑就说清楚。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 项目根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法(错误输出) {
+  错误输出("用法：bin/call <能力名> '<JSON 参数>' [--配置 <配置文件>]");
+}
+
+function 拆参数(参数) {
+  const 剩下 = [];
+  let 配置;
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--配置") 配置 = 参数[++序];
+    else if (项 === "--根") {
+      // 只用来找默认配置，跟内核的 --根 对齐。
+      process.env.TANSHENG_ROOT = 参数[++序];
+    } else 剩下.push(项);
+  }
+  return { 剩下, 配置 };
+}
+
+const { 剩下, 配置 } = 拆参数(process.argv.slice(2));
+if (剩下.length < 1 || 剩下.length > 2) {
+  用法(console.error);
+  process.exit(2);
+}
+
+const [能力名, 参数文本 = "{}"] = 剩下;
+
+let 参数;
+try {
+  参数 = JSON.parse(参数文本);
+} catch (错误) {
+  console.error(`参数不是合法 JSON：${错误.message}`);
+  process.exit(2);
+}
+
+const 根 = process.env.TANSHENG_ROOT ? path.resolve(process.env.TANSHENG_ROOT) : 项目根;
+const 配置路径 = 配置
+  ? path.resolve(配置)
+  : process.env.TANSHENG_CONFIG
+    ? path.resolve(process.env.TANSHENG_CONFIG)
+    : path.join(根, "config", "本机.json");
+
+let 端口;
+try {
+  const 本机 = JSON.parse(fs.readFileSync(配置路径, "utf8"));
+  端口 = 本机?.端口?.发动机;
+} catch (错误) {
+  console.error(`读不到配置（${配置路径}）：${错误.message}`);
+  process.exit(2);
+}
+
+if (!Number.isInteger(端口)) {
+  console.error(`配置里的发动机端口不对：${端口}`);
+  process.exit(2);
+}
+
+const 地址 = `http://127.0.0.1:${端口}/能力/${encodeURIComponent(能力名)}`;
+let 响应;
+try {
+  响应 = await fetch(地址, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(参数 ?? {}),
+  });
+} catch (错误) {
+  if (错误?.cause?.code === "ECONNREFUSED" || 错误?.code === "ECONNREFUSED") {
+    console.error(`叹生没在跑，先 bin/start（发动机端口 ${端口} 没人听）`);
+  } else {
+    console.error(`叫不动叹生：${错误?.message ?? 错误}`);
+  }
+  process.exit(1);
+}
+
+const 文本 = await 响应.text();
+let 结果;
+try {
+  结果 = 文本 ? JSON.parse(文本) : null;
+} catch {
+  结果 = 文本;
+}
+
+if (!响应.ok) {
+  const 错误 = typeof 结果 === "object" && 结果 ? (结果.错误 ?? 结果) : 结果;
+  console.error(`能力「${能力名}」没调通：${typeof 错误 === "string" ? 错误 : JSON.stringify(错误)}`);
+  process.exit(1);
+}
+
+if (typeof 结果 === "string") console.log(结果);
+else console.log(JSON.stringify(结果, null, 2));

@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+// 体检：扫 插件/*/体检.js，每个导出一个函数，返回问题列表。
+// 最后一行只会是「体检通过」或「有 N 项不对」，跟 bin/test 一个风格。警告单独一行，不改变最后一行。
+// 问题可以带级别：{说明, 详情, 级别: "警告"|"错误"|"提示"}。缺省是错误。
+// 警告、提示只打印、不进退出码——一上线就有一批的问题（例如项目没补成果证据）不能堵死所有人。
+//
+// 除了扫 插件/*/体检.js，这里还自带一项「欠测试台账」的体检（见下面 查欠测试台账）：
+// 台账在 共享/台账/欠测试.jsonl，一行一条 {文件, 测试名, 骗过的事, 日期, 板块}。
+//   红（错误）：台账里有这一条，文件也在，但文件里找不到这个测试名 → 账是假的
+//   黄（警告）：测试文件里带「欠测试：」标记、台账没记这一条 → 漏记一笔
+//   提示      ：台账文件还没建，但测试文件里已经有标记（第一次记账前也会有，不拦）
+// --写：先调各插件体检.js 里的「写」函数（例如重新生成身份卡和画像），再体检。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { 取项目根 } from "../内核/根目录.mjs";
+import { 清单 as 找测试清单 } from "./共用/找测试.mjs";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 代码根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法() {
+  return `用法：bin/check [--写] [--根 <项目根>]
+  --写   重新生成身份卡、板块画像这类程序生成的文件
+  --根   体检哪个项目根的数据（默认本项目；测试时指到临时目录）
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = { 写: false, 根: undefined, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--写") 结果.写 = true;
+    else if (项 === "--根") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--根 后面要写一个目录");
+      结果.根 = 值;
+    } else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else throw new Error(`不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+// 找每个插件文件夹里的 体检.js，按文件夹名排序，保证每次跑的顺序一样。
+function 找体检项() {
+  const 插件根 = path.join(代码根, "插件");
+  let 项们;
+  try {
+    项们 = fs.readdirSync(插件根, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return 项们
+    .filter((项) => 项.isDirectory())
+    .map((项) => ({
+      名字: 项.name,
+      文件: path.join(插件根, 项.name, "体检.js"),
+    }))
+    .filter((项) => fs.existsSync(项.文件))
+    .sort((甲, 乙) => 甲.名字.localeCompare(乙.名字, "zh"));
+}
+
+function 规整(一条, 插件名) {
+  if (typeof 一条 === "string" && 一条.trim()) return { 说明: 一条.trim(), 级别: "错误" };
+  if (一条 && typeof 一条 === "object" && typeof 一条.说明 === "string" && 一条.说明.trim()) {
+    let 级别 = "错误";
+    if (一条.级别 === "警告") 级别 = "警告";
+    else if (一条.级别 === "提示") 级别 = "提示";
+    return {
+      说明: 一条.说明.trim(),
+      详情: 一条.详情,
+      级别,
+    };
+  }
+  return { 说明: `插件「${插件名}」的体检返回了一条看不懂的问题：${String(一条)}`, 级别: "错误" };
+}
+
+function 打一条(项) {
+  const 前缀 = 项.级别 === "警告" ? "- （警告）" : 项.级别 === "提示" ? "- （提示）" : "- ";
+  console.log(`${前缀}${项.说明}`);
+  if (项.详情 === undefined || 项.详情 === null || 项.详情 === "") return;
+  const 行们 = Array.isArray(项.详情) ? 项.详情 : String(项.详情).split(/\r?\n/);
+  for (const 行 of 行们) console.log(`  ${行}`);
+}
+
+async function 跑() {
+  let 选项;
+  try {
+    选项 = 拆参数(process.argv.slice(2));
+  } catch (错误) {
+    console.error(错误.message);
+    console.error(用法());
+    return 2;
+  }
+
+  if (选项.帮助) {
+    console.log(用法());
+    return 0;
+  }
+
+  const 根 = 取项目根(选项.根);
+  // 后面的体检项如果按 01 的约定自己算根，也指到同一个地方。
+  process.env.TANSHENG_ROOT = 根;
+  const 上下文 = { 根, 代码根, 写: 选项.写 };
+  const 体检项们 = 找体检项();
+
+  console.log("== 体检 ==");
+  console.log(`项目根：${根}`);
+
+  let 写前问题 = null;
+  if (选项.写) {
+    // 先记住「写之前红的是哪几条」——不然 --写 一修绿，红信号就自己消失了。
+    写前问题 = await 收集问题();
+    console.log("== 重新生成 ==");
+    for (const 项 of 体检项们) {
+      let 模块;
+      try {
+        模块 = await import(pathToFileURL(项.文件).href);
+      } catch (错误) {
+        问题.push({ 说明: `插件「${项.名字}」的体检.js 加载失败：${错误?.message ?? 错误}` });
+        continue;
+      }
+      if (typeof 模块.写 !== "function") continue;
+      try {
+        const 动作 = await 模块.写(上下文);
+        if (Array.isArray(动作)) {
+          for (const 一句 of 动作) console.log(`- ${一句}`);
+        }
+      } catch (错误) {
+        问题.push({ 说明: `插件「${项.名字}」重新生成出错：${错误?.message ?? 错误}` });
+      }
+    }
+  }
+
+  if (体检项们.length === 0) {
+    问题.push({ 说明: "一个 插件/*/体检.js 都没找到" });
+  }
+
+  // 先收集、后打印：--写 的时候要先知道「写之前红的是哪几条」，
+  // 不然 --写 一修绿，红信号就自己消失了（周会 0279 托付）。
+  async function 收集问题() {
+    const 本批 = [];
+    for (const 项 of 体检项们) {
+      let 模块;
+      try {
+        模块 = await import(pathToFileURL(项.文件).href);
+      } catch (错误) {
+        本批.push({ 说明: `插件「${项.名字}」的体检.js 加载失败：${错误?.message ?? 错误}` });
+        continue;
+      }
+
+      const 函数 = typeof 模块.体检 === "function" ? 模块.体检 : typeof 模块.default === "function" ? 模块.default : null;
+      if (!函数) {
+        本批.push({ 说明: `插件「${项.名字}」的 体检.js 没有导出体检函数` });
+        continue;
+      }
+
+      try {
+        const 结果 = await 函数(上下文);
+        if (!Array.isArray(结果)) {
+          本批.push({ 说明: `插件「${项.名字}」的体检函数要返回数组` });
+          continue;
+        }
+        for (const 一条 of 结果) 本批.push(规整(一条, 项.名字));
+      } catch (错误) {
+        本批.push({ 说明: `插件「${项.名字}」体检出错：${错误?.message ?? 错误}` });
+      }
+    }
+    return 本批;
+  }
+
+  const 问题 = await 收集问题();
+  // 欠测试台账不挂在某个插件下面，直接在这儿扫（台账在 共享/台账/欠测试.jsonl）。
+  for (const 一条 of 查欠测试台账(根)) 问题.push(一条);
+
+  if (写前问题) 记写前问题(根, 写前问题, 问题);
+
+  // 警告、提示只打印，不进退出码。
+  const 错误 = 问题.filter((项) => 项.级别 !== "警告" && 项.级别 !== "提示");
+  const 警告 = 问题.filter((项) => 项.级别 === "警告");
+  const 提示 = 问题.filter((项) => 项.级别 === "提示");
+
+  if (错误.length === 0) {
+    if (警告.length > 0) {
+      for (const 项 of 警告) 打一条(项);
+      console.log(`警告 ${警告.length} 条（不影响通过）`);
+    }
+    if (提示.length > 0) {
+      for (const 项 of 提示) 打一条(项);
+      console.log(`提示 ${提示.length} 条（不影响通过）`);
+    }
+    console.log("体检通过");
+    return 0;
+  }
+
+  for (const 项 of 问题) 打一条(项);
+  console.log(`有 ${错误.length} 项不对`);
+  return 1;
+}
+
+// ---------- 欠测试台账（任务 0084-B）----------
+// 「哪条观测骗过人、欠一条测试」不再靠脑子记：一行一条结构化记录，让体检扫一遍。
+// 台账指向的路径一律是仓库相对路径（换台机器也不会全黄）。
+const 台账相对 = "共享/台账/欠测试.jsonl";
+// 标记写法：注释行以「欠测试：」开头（缩进、// 、* 、-- 都行）。
+// 故意拼出来，免得这个文件自己被当成「带标记的测试文件」。
+const 标记头 = "欠测试" + "：";
+
+function 去注释头(行) {
+  return 行.trim().replace(/^(\/\/+|--+|\*+)\s*/, "");
+}
+
+function 是标记行(行) {
+  return 去注释头(行).startsWith(标记头);
+}
+
+/** 标记行上的测试名：优先取同一行的 test("名字")；标记写在测试上面一行时，
+ * 就往下找最近的非注释行里的 test("名字")；都取不到就用标记后面那句话。 */
+function 取标记名(行们, 序) {
+  const 本行 = 行们[序];
+  const 匹配 = /test\(\s*(["'`])(.+?)\1/.exec(本行);
+  if (匹配) return 匹配[2];
+  for (let 下 = 序 + 1; 下 < 行们.length && 下 <= 序 + 2; 下++) {
+    const 候选 = 行们[下].trim();
+    if (!候选 || 候选.startsWith("//")) continue;
+    const 下匹配 = /test\(\s*(["'`])(.+?)\1/.exec(候选);
+    if (下匹配) return 下匹配[2];
+    break;
+  }
+  return 去注释头(本行).slice(标记头.length).trim() || "（标记行没写测试名）";
+}
+
+// 哪些文件算「测试文件」：两边都用 bin/共用/找测试.mjs，这里不再自己走一遍。
+// （范围写在那个文件里：测试/ 递归 .test.mjs、插件/<名字>/测试/ 递归 .test.mjs、每个插件的 selftest.js。
+//   插件的 selftest.js 也算，因为飞书收那条成对测试就写在 selftest.js 里。）
+function 找测试文件(根) {
+  return 找测试清单(根).map((一项) => 一项.路径);
+}
+
+/** 扫 共享/台账/欠测试.jsonl。返回问题列表（红＝账是假的，黄＝漏记一笔，提示＝台账还没建）。 */
+function 查欠测试台账(根) {
+  const 问题们 = [];
+  const 台账文件 = path.join(根, 台账相对);
+  const 台账在 = fs.existsSync(台账文件);
+
+  const 记录们 = [];
+  if (台账在) {
+    let 原文 = "";
+    try {
+      原文 = fs.readFileSync(台账文件, "utf8");
+    } catch (错误) {
+      问题们.push({ 说明: `欠测试台账读不出来：${错误?.message ?? 错误}`, 级别: "错误" });
+    }
+    const 行们 = 原文.split(/\r?\n/);
+    for (let 序 = 0; 序 < 行们.length; 序++) {
+      const 行 = 行们[序].trim();
+      if (!行) continue; // 空台账（0 行）是合法的
+      let 条;
+      try {
+        条 = JSON.parse(行);
+      } catch {
+        问题们.push({ 说明: `欠测试台账第 ${序 + 1} 行是假的（不是 JSON）`, 详情: 行, 级别: "错误" });
+        continue;
+      }
+      const 文件 = String(条?.文件 ?? "").trim();
+      const 测试名 = String(条?.测试名 ?? "").trim();
+      if (!文件 || !测试名) {
+        问题们.push({ 说明: `欠测试台账第 ${序 + 1} 行缺「文件」或「测试名」`, 详情: 行, 级别: "错误" });
+        continue;
+      }
+      记录们.push({ 文件: 文件.split(path.sep).join("/").replace(/^\.\//, ""), 测试名 });
+    }
+  }
+
+  // ① 台账 → 文件：文件在、测试名找不到 → 账是假的（这是唯一会红的一种）。
+  for (const 条 of 记录们) {
+    const 文件 = path.join(根, 条.文件);
+    if (!fs.existsSync(文件)) {
+      // 搬家不是赖账：文件没了，测试名也就没处对，所以只提示，不红不黄。
+      问题们.push({
+        说明: `欠测试台账指向的文件不在了（多半是搬家，不是赖账）：${条.文件}（测试名：${条.测试名}）`,
+        级别: "提示",
+      });
+      continue;
+    }
+    let 内容 = "";
+    try {
+      内容 = fs.readFileSync(文件, "utf8");
+    } catch (错误) {
+      问题们.push({ 说明: `欠测试台账指向的 ${条.文件} 读不出来：${错误?.message ?? 错误}`, 级别: "提示" });
+      continue;
+    }
+    if (!内容.includes(条.测试名)) {
+      问题们.push({
+        说明: `这条欠测试的账是假的：${条.文件} 里找不到测试「${条.测试名}」`,
+        级别: "错误",
+      });
+    }
+  }
+
+  // ② 文件 → 台账：带「欠测试：」标记的行，台账里该有一条同名记录。
+  const 有标记的文件们 = new Set();
+  for (const 文件 of 找测试文件(根)) {
+    let 内容 = "";
+    try {
+      内容 = fs.readFileSync(文件, "utf8");
+    } catch {
+      continue; // 读不了就不猜，交给别的体检
+    }
+    const 相对 = path.relative(根, 文件).split(path.sep).join("/");
+    const 行们 = 内容.split(/\r?\n/);
+    for (let 序 = 0; 序 < 行们.length; 序++) {
+      const 行 = 行们[序];
+      if (!是标记行(行)) continue;
+      有标记的文件们.add(相对);
+      if (!台账在) continue; // 台账还没建时只在下面报一条提示，不逐条刷黄
+      const 名 = 取标记名(行们, 序);
+      // 台账里的测试名跟标记行上的名字对得上（互相包含都算）就不报。
+      const 记了 = 记录们.some(
+        (条) => 条.文件 === 相对 && (名.includes(条.测试名) || 条.测试名.includes(名)),
+      );
+      if (!记了) {
+        问题们.push({
+          说明: `测试文件里有「欠测试」标记但台账没记：${相对} 的「${名}」`,
+          详情: `补一行 ${台账相对} 就绿，不是错误`,
+          级别: "警告",
+        });
+      }
+    }
+  }
+
+  if (!台账在 && 有标记的文件们.size > 0) {
+    问题们.push({
+      说明: `欠测试台账还没建（${台账相对}），测试文件里已经有「欠测试」标记`,
+      详情: `先在 ${台账相对} 记一行，或者把标记去掉：${[...有标记的文件们].join("、")}`,
+      级别: "提示",
+    });
+  }
+
+  return 问题们;
+}
+
+/** --写 修绿了也要留痕：把「写之前红的是哪几条」记进 共享/体检快照.json。
+ * 周会 0279 托付：用 --写 修不能等于没检查，红信号不许自己消失。 */
+function 记写前问题(根, 写前, 写后) {
+  const 文件 = path.join(根, "共享", "体检快照.json");
+  let 原 = {};
+  try {
+    原 = JSON.parse(fs.readFileSync(文件, "utf8"));
+  } catch {
+    // 没有或者坏了就新建。
+  }
+  if (!原 || typeof 原 !== "object" || Array.isArray(原)) 原 = {};
+  const 说明们 = (项们) => 项们.map((项) => String(项?.说明 ?? 项));
+  原["最后一次--写"] = {
+    时间: new Date().toISOString(),
+    写前问题: 说明们(写前),
+    写后问题: 说明们(写后),
+    修好几条: Math.max(0, 写前.length - 写后.length),
+  };
+  try {
+    fs.writeFileSync(文件, `${JSON.stringify(原, null, 2)}\n`, "utf8");
+  } catch {
+    // 记不上不影响体检本身。
+  }
+}
+
+跑()
+  .then((码) => {
+    process.exitCode = 码;
+  })
+  .catch((错误) => {
+    console.error(`体检没跑起来：${错误?.stack ?? 错误}`);
+    console.log("有 1 项不对");
+    process.exitCode = 1;
+  });

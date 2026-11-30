@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+// 正式启用前的总检查：逐条对照 docs/需求与设计.md 第十六节「正式启用的条件」。
+// 能自动查的自动查；不能自动查的列出来让主人看。最后一行只会是「可以启用」或「还差 n 条」。
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 代码根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法() {
+  return `用法：bin/ready [--根 <项目根>]
+  --根   查哪个项目（默认本脚本上一级；测试时指到临时目录）
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = { 根: undefined, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--根") 结果.根 = 参数[++序];
+    else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else throw new Error(`不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+function 读文本(路径) {
+  try {
+    return fs.readFileSync(路径, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function 读jsonl(路径) {
+  const 文本 = 读文本(路径);
+  if (文本 === null) return [];
+  const 行们 = [];
+  for (const 行 of 文本.split(/\r?\n/)) {
+    if (!行.trim()) continue;
+    try {
+      const 条 = JSON.parse(行);
+      if (条 && typeof 条 === "object" && !Array.isArray(条)) 行们.push(条);
+    } catch {
+      // 坏行跳过；体检会另外报。
+    }
+  }
+  return 行们;
+}
+
+/** 从 Markdown 里取一节，到同级或更高级标题为止。 */
+function 取节(文本, 关键字) {
+  const 行们 = String(文本 ?? "").split(/\r?\n/);
+  let 开始 = -1;
+  let 级别 = 0;
+  for (let 序 = 0; 序 < 行们.length; 序++) {
+    const 匹配 = /^(#{1,6})\s+(.*?)\s*$/.exec(行们[序]);
+    if (!匹配) continue;
+    if (匹配[2].includes(关键字)) {
+      开始 = 序;
+      级别 = 匹配[1].length;
+      break;
+    }
+  }
+  if (开始 < 0) return "";
+  let 结尾 = 行们.length;
+  for (let 序 = 开始 + 1; 序 < 行们.length; 序++) {
+    const 匹配 = /^(#{1,6})\s+/.exec(行们[序]);
+    if (匹配 && 匹配[1].length <= 级别) {
+      结尾 = 序;
+      break;
+    }
+  }
+  return 行们.slice(开始 + 1, 结尾).join("\n");
+}
+
+function 读消息库(根) {
+  const 表 = new Map();
+  for (const 条 of 读jsonl(path.join(根, "data", "插件", "交流", "消息.jsonl"))) {
+    if (typeof 条.编号 === "string") 表.set(条.编号, 条);
+  }
+  return 表;
+}
+
+function 有派单走完一圈(根) {
+  const 行们 = 读jsonl(path.join(根, "共享", "台账", "消息.jsonl"));
+  const 发出 = new Map();
+  const 销账 = new Set();
+  for (const 行 of 行们) {
+    if (行.动作 === "发出" && 行.类型 === "派单" && typeof 行.编号 === "string") {
+      发出.set(行.编号, 行);
+    }
+    if (行.动作 === "销账" && typeof 行.编号 === "string") 销账.add(行.编号);
+  }
+  for (const 编号 of 发出.keys()) {
+    if (销账.has(编号)) return true;
+  }
+  // 任务池里纯任务池的派单没有消息编号，不进台账；有一张「完成」的也算走完一圈。
+  return 有任务池单完成(根);
+}
+
+/** 任务池目录：本机配置 → 任务池默认设置 → 共享/任务池。 */
+function 读任务池目录(根) {
+  let 目录 = "";
+  try {
+    const 本机 = JSON.parse(读文本(path.join(根, "config", "本机.json")) ?? "{}");
+    if (本机?.任务池 && typeof 本机.任务池.目录 === "string") 目录 = 本机.任务池.目录.trim();
+  } catch {
+    // 本机配置坏了就往下找。
+  }
+  if (!目录) {
+    try {
+      const 默认 = JSON.parse(读文本(path.join(根, "插件", "任务池", "默认设置.json")) ?? "{}");
+      if (typeof 默认?.目录 === "string") 目录 = 默认.目录.trim();
+    } catch {
+      // 默认设置坏了就用兜底目录。
+    }
+  }
+  return path.resolve(根, 目录 || path.join("共享", "任务池"));
+}
+
+function 有任务池单完成(根) {
+  const 目录 = 读任务池目录(根);
+  let 名们;
+  try {
+    名们 = fs.readdirSync(目录);
+  } catch {
+    return false;
+  }
+  for (const 名 of 名们) {
+    if (!/^\d+\.md$/u.test(名)) continue;
+    const 文本 = 读文本(path.join(目录, 名));
+    if (文本 === null) continue;
+    const 匹配 = /^-[ \t]*状态[ \t]*[:：][ \t]*(.*)$/mu.exec(文本);
+    if (匹配 && 匹配[1].trim() === "完成") return true;
+  }
+  return false;
+}
+
+function 有纠正进坑本(根) {
+  const 行们 = 读jsonl(path.join(根, "共享", "台账", "消息.jsonl"));
+  const 消息库 = 读消息库(根);
+  const 纠正们 = 行们.filter((行) => 行.动作 === "发出" && 行.类型 === "纠正");
+  for (const 行 of 纠正们) {
+    const 对方 = typeof 行.给谁 === "string" ? 行.给谁.trim() : "";
+    if (!对方) continue;
+    const 记忆 = 读文本(path.join(根, "板块", 对方, "记忆", "私有记忆.md"));
+    if (记忆 === null) continue;
+    const 坑本 = 取节(记忆, "§五");
+    if (!坑本.trim()) continue;
+    const 正文 = String(消息库.get(行.编号)?.正文 ?? "");
+    const 干净 = 正文.replace(/\s+/g, "");
+    if (!干净) continue;
+    // 正文里取几个 8 字窗口，有一个落在 §五 就算采纳了。
+    if (干净.length <= 8) {
+      if (坑本.includes(干净)) return true;
+      continue;
+    }
+    for (let 起 = 0; 起 + 8 <= 干净.length; 起 += 4) {
+      if (坑本.includes(干净.slice(起, 起 + 8))) return true;
+    }
+  }
+  return false;
+}
+
+function 有自己改宪法并报备(根) {
+  const 改动们 = 读jsonl(path.join(根, "共享", "台账", "宪法改动.jsonl"));
+  if (改动们.length === 0) return false;
+  const 行们 = 读jsonl(path.join(根, "共享", "台账", "消息.jsonl"));
+  const 报备过 = new Set(
+    行们
+      .filter((行) => 行.动作 === "发出" && 行.类型 === "报备" && typeof 行.谁 === "string")
+      .map((行) => 行.谁.trim()),
+  );
+  return 改动们.some((行) => {
+    const 板块 = typeof 行.板块 === "string" ? 行.板块.trim() : "";
+    return 板块 && 报备过.has(板块);
+  });
+}
+
+function 有能力更新(根) {
+  const 文本 = 读文本(path.join(根, "共享", "能力更新记录.md"));
+  if (文本 === null) return false;
+  return 文本
+    .split(/\r?\n/)
+    .map((行) => 行.trim())
+    .some((行) => 行 && !行.startsWith("#") && !行.startsWith("这份文件回答"));
+}
+
+function 跑测试(根) {
+  const 文件 = path.join(根, "bin", "test");
+  if (!fs.existsSync(文件)) {
+    return { 通过: false, 最后: `找不到 ${path.join("bin", "test")}` };
+  }
+  const 结果 = spawnSync(process.execPath, [文件], {
+    cwd: 根,
+    encoding: "utf8",
+    env: { ...process.env },
+    timeout: 600000,
+  });
+  const 输出 = `${结果.stdout ?? ""}\n${结果.stderr ?? ""}`.trimEnd();
+  const 最后 = 输出.split(/\r?\n/).filter((行) => 行.trim()).at(-1) ?? "";
+  if (结果.error) return { 通过: false, 最后: `测试起不来：${结果.error.message}` };
+  return { 通过: 结果.status === 0 && 最后 === "全部通过", 最后 };
+}
+
+function 主函数() {
+  let 选项;
+  try {
+    选项 = 拆参数(process.argv.slice(2));
+  } catch (错误) {
+    console.error(错误.message);
+    console.error(用法());
+    return 2;
+  }
+  if (选项.帮助) {
+    console.log(用法());
+    return 0;
+  }
+
+  const 根 = 选项.根 ? path.resolve(选项.根) : 代码根;
+  console.log("== 正式启用前总检查 ==");
+  console.log(`项目根：${根}`);
+
+  const 条们 = [];
+  const 测试 = 跑测试(根);
+  条们.push({
+    过了: 测试.通过,
+    说明: 测试.通过 ? "全部测试通过" : `全部测试没过（最后一行：${测试.最后}）`,
+  });
+  条们.push({
+    过了: 有派单走完一圈(根),
+    说明: "有一张派单从发出到销账走完一圈",
+    缺: "共享/台账/消息.jsonl 里没有「派单发出 + 销账」，任务池里也没有「完成」的单子",
+  });
+  条们.push({
+    过了: 有纠正进坑本(根),
+    说明: "有一次纠正被采纳并记进对方 §五 坑本",
+    缺: "没有找到「纠正消息 + 对方 §五 里有对应的话」",
+  });
+  条们.push({
+    过了: 有自己改宪法并报备(根),
+    说明: "有板块自己改了宪法并报备",
+    缺: "共享/台账/宪法改动.jsonl 没有对应报备",
+  });
+  条们.push({
+    过了: 有能力更新(根),
+    说明: "共享/能力更新记录.md 里有一行自己加的本事",
+    缺: "共享/能力更新记录.md 里还没有自己加的本事",
+  });
+
+  let 差 = 0;
+  for (const 条 of 条们) {
+    if (条.过了) {
+      console.log(`✓ ${条.说明}`);
+    } else {
+      差 += 1;
+      console.log(`✗ ${条.缺 ?? 条.说明}`);
+    }
+  }
+
+  console.log("□ 主人点头：要主人自己看（不能自动查）");
+  console.log("□ 四个板块各跑通一件真活：要主人自己看（不能自动查）");
+
+  if (差 === 0) {
+    console.log("可以启用");
+    return 0;
+  }
+  console.log(`还差 ${差} 条`);
+  return 1;
+}
+
+process.exitCode = 主函数();

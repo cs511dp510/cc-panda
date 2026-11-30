@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+// 密钥：给叹生填 API Key 的一条命令，不用手改 JSON。
+//   bin/密钥                     列出支持的提供方 + 用法
+//   bin/密钥 <提供方>             在终端里粘贴 key，写进 data/插件/发动机/pi/auth.json
+//   bin/密钥 <提供方> --根 <项目根>  给测试用的临时根
+//
+// 规矩：只加/更新这一个提供方，其它条目原样保留；文件权限 600；
+//       不打印 key、不写日志、不落 git（data/ 本来就不进 git）。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import readline from "node:readline";
+import { Writable } from "node:stream";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 项目根 = path.resolve(path.dirname(本文件), "..");
+
+// 内置的小表：支持哪些提供方。以后要加，就加一行。
+const 提供方表 = {
+  deepseek: "DeepSeek 官方（api_key）",
+  openai: "OpenAI（api_key；现在机器上走的是 oauth 登录）",
+  anthropic: "Anthropic（api_key；现在机器上走的是 oauth 登录）",
+  "opencode-go": "opencode-go（api_key）",
+};
+
+function 用法(输出) {
+  输出("用法：bin/密钥                 看支持哪些提供方");
+  输出("      bin/密钥 <提供方>        填/换这个提供方的 API Key");
+  输出("");
+  输出("支持的提供方：");
+  for (const [名字, 说明] of Object.entries(提供方表)) {
+    输出(`  ${名字.padEnd(12)}${说明}`);
+  }
+  输出("");
+  输出("填完要重启叹生才生效：bin/start 那边重开一次。");
+}
+
+const 位置参数 = [];
+let 根 = process.env.TANSHENG_ROOT ? path.resolve(process.env.TANSHENG_ROOT) : 项目根;
+const 参数们 = process.argv.slice(2);
+
+for (let 序 = 0; 序 < 参数们.length; 序 += 1) {
+  const 项 = 参数们[序];
+  if (项 === "--根") 根 = path.resolve(String(参数们[++序] ?? ""));
+  else if (项 === "-h" || 项 === "--help") {
+    用法(console.log);
+    process.exit(0);
+  } else if (项.startsWith("-")) {
+    console.error(`不认识的参数：${项}`);
+    用法(console.error);
+    process.exit(2);
+  } else 位置参数.push(项);
+}
+
+if (位置参数.length > 1) {
+  用法(console.error);
+  process.exit(2);
+}
+
+if (位置参数.length === 0) {
+  用法(console.log);
+  process.exit(0);
+}
+
+const 提供方 = 位置参数[0].trim();
+if (!Object.hasOwn(提供方表, 提供方)) {
+  console.error(`没有这个提供方：${提供方}`);
+  用法(console.error);
+  process.exit(2);
+}
+
+const 凭据路径 = path.join(根, "data", "插件", "发动机", "pi", "auth.json");
+
+// 读一行输入，不回显。终端里用 readline 把输出吞掉；管道进来就直接读。
+function 读隐藏行(提示) {
+  return new Promise((解决, 拒绝) => {
+    process.stderr.write(提示);
+    if (!process.stdin.isTTY) {
+      // 非交互（管道/测试）：明文读一行，不往屏幕上打。
+      let 缓冲区 = "";
+      process.stdin.setEncoding("utf8");
+      process.stdin.on("data", (段) => {
+        缓冲区 += 段;
+      });
+      process.stdin.on("end", () => {
+        process.stderr.write("\n");
+        解决(缓冲区.split("\n")[0]);
+      });
+      process.stdin.on("error", 拒绝);
+      process.stdin.resume();
+      return;
+    }
+    const 吞掉 = new Writable({
+      write(段, 编码, 回调) {
+        回调();
+      },
+    });
+    const 行 = readline.createInterface({
+      input: process.stdin,
+      output: 吞掉,
+      terminal: true,
+    });
+    行.question("", (答案) => {
+      行.close();
+      process.stderr.write("\n");
+      解决(答案);
+    });
+  });
+}
+
+const 原文 = await 读隐藏行(`请粘贴 ${提供方} 的 API Key（输入不会显示）：`);
+const key = String(原文 ?? "").trim().replace(/^["']|["']$/g, "");
+
+if (!key) {
+  console.error("没读到内容，什么都没写。");
+  process.exit(2);
+}
+if (/\s/.test(key)) {
+  console.error("Key 里带了空格或换行，像是粘多了，什么都没写。请重新粘一次。");
+  process.exit(2);
+}
+console.error(`已收到，长度 ${key.length}，不回显。`);
+
+// 读-改-写：只动这一个提供方，别的条目原样留着。
+let 现有 = {};
+if (fs.existsSync(凭据路径)) {
+  try {
+    现有 = JSON.parse(fs.readFileSync(凭据路径, "utf8"));
+  } catch (错误) {
+    console.error(`原来的凭据文件读不懂（${凭据路径}）：${错误.message}`);
+    console.error("没有动它。先看一眼那个文件，或者把它挪个地方再试。");
+    process.exit(2);
+  }
+  if (!现有 || typeof 现有 !== "object" || Array.isArray(现有)) {
+    console.error(`原来的凭据文件格式不对（应当是 { 提供方: {...} }）：${凭据路径}`);
+    process.exit(2);
+  }
+}
+
+现有[提供方] = { type: "api_key", key };
+
+fs.mkdirSync(path.dirname(凭据路径), { recursive: true });
+fs.writeFileSync(凭据路径, `${JSON.stringify(现有, null, 2)}\n`, { mode: 0o600 });
+fs.chmodSync(凭据路径, 0o600);
+
+console.log(`已写入 ${提供方}：${凭据路径}`);
+console.log("重启叹生后生效。");

@@ -1,0 +1,12 @@
+{
+  "name": "小靶子",
+  "version": "0.0.1",
+  "description": "给 MCP 接 REA 验分析用的最小 Electron 靶子，不是真项目",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^30.0.0"
+  }
+}

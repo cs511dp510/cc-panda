@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// 撤单：bin/clear 全部 [--给谁 锤子]   把发给这个板块、还在排队、还没回执的单全撤掉
+//       bin/clear <消息编号> [--给谁 锤子]  只撤这一条
+// 只走正在跑的叹生的本地接口，不直接改文件；撤回是主人的名义。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 项目根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法(输出) {
+  输出("用法：bin/clear 全部 [--给谁 锤子] [--根 <项目根>] [--配置 <配置文件>]");
+  输出("      bin/clear <消息编号> [--给谁 锤子] [--根 <项目根>] [--配置 <配置文件>]");
+}
+
+const 位置参数 = [];
+let 给谁 = "";
+let 根 = process.env.TANSHENG_ROOT ? path.resolve(process.env.TANSHENG_ROOT) : 项目根;
+let 配置 = "";
+const 参数们 = process.argv.slice(2);
+
+for (let 序 = 0; 序 < 参数们.length; 序 += 1) {
+  const 项 = 参数们[序];
+  if (项 === "--给谁" || 项 === "--板块") 给谁 = String(参数们[++序] ?? "").trim();
+  else if (项 === "--根") 根 = path.resolve(String(参数们[++序] ?? ""));
+  else if (项 === "--配置") 配置 = String(参数们[++序] ?? "");
+  else if (项 === "-h" || 项 === "--help") {
+    用法(console.log);
+    process.exit(0);
+  } else 位置参数.push(项);
+}
+
+if (位置参数.length !== 1) {
+  用法(console.error);
+  process.exit(2);
+}
+
+const 目标 = 位置参数[0].trim();
+if (!目标) {
+  用法(console.error);
+  process.exit(2);
+}
+
+给谁 = 给谁 || "锤子";
+const 配置路径 = 配置
+  ? path.resolve(配置)
+  : process.env.TANSHENG_CONFIG
+    ? path.resolve(process.env.TANSHENG_CONFIG)
+    : path.join(根, "config", "本机.json");
+
+let 端口;
+try {
+  const 本机 = JSON.parse(fs.readFileSync(配置路径, "utf8"));
+  端口 = 本机?.端口?.发动机;
+} catch (错误) {
+  console.error(`读不到配置（${配置路径}）：${错误.message}`);
+  process.exit(2);
+}
+if (!Number.isInteger(端口)) {
+  console.error(`配置里的发动机端口不对：${端口}`);
+  process.exit(2);
+}
+
+const 全部 = 目标 === "全部";
+const 能力名 = 全部 ? "交流.全撤" : "交流.撤";
+const 参数 = 全部
+  ? { 给谁, 调用者: { 名字: "主人" } }
+  : { 消息编号: 目标, 给谁, 调用者: { 名字: "主人" } };
+
+const 地址 = `http://127.0.0.1:${端口}/能力/${encodeURIComponent(能力名)}`;
+let 响应;
+try {
+  响应 = await fetch(地址, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(参数),
+  });
+} catch (错误) {
+  if (错误?.cause?.code === "ECONNREFUSED" || 错误?.code === "ECONNREFUSED") {
+    console.error(`叹生没在跑，先 bin/start（发动机端口 ${端口} 没人听）`);
+  } else {
+    console.error(`叫不动叹生：${错误?.message ?? 错误}`);
+  }
+  process.exit(1);
+}
+
+const 文本 = await 响应.text();
+let 结果;
+try {
+  结果 = 文本 ? JSON.parse(文本) : null;
+} catch {
+  结果 = 文本;
+}
+
+if (!响应.ok) {
+  const 错误 = typeof 结果 === "object" && 结果 ? (结果.错误 ?? 结果) : 结果;
+  console.error(`撤单没成功：${typeof 错误 === "string" ? 错误 : JSON.stringify(错误)}`);
+  process.exit(1);
+}
+
+if (typeof 结果 === "string") console.log(结果);
+else {
+  const 撤回 = Array.isArray(结果?.撤回) ? 结果.撤回 : [];
+  if (全部) {
+    console.log(结果?.结果 ?? "已全部撤掉");
+    console.log(`撤掉 ${撤回.length} 条${撤回.length ? `：${撤回.join("、")}` : ""}`);
+  } else {
+    console.log(结果?.结果 ?? "已撤回");
+    if (结果?.从排队拿掉) console.log(`从排队拿掉 ${结果.从排队拿掉} 条`);
+    if (结果?.插了话) console.log("对方正在做，已插话让他别做了");
+  }
+}

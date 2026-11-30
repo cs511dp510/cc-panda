@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+// 看门狗进程：单独跑，叹生挂了它还在；不调模型、不花钱。
+// 每隔「间隔秒」调一次 扫一遍；--一次 只扫一遍就退出（测试用）。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { 读设置 } from "../插件/看门狗/设置.mjs";
+import { 扫一遍, 记动作行 } from "../插件/看门狗/扫一遍.mjs";
+import { 写文本 } from "../插件/看门狗/小工具.mjs";
+
+const 本文件 = fileURLToPath(import.meta.url);
+const 代码根 = path.resolve(path.dirname(本文件), "..");
+
+function 用法() {
+  return `用法：bin/watchdog [--一次] [--根 <项目根>] [--配置 <配置文件>] [--间隔 <秒>]
+  --一次   只扫一遍就退出（测试用）
+  --根     看哪个项目根的数据（默认本项目）
+  --配置   读哪份 config/本机.json（默认 <项目根>/config/本机.json）
+  --间隔   临时覆盖扫描间隔秒数（一般不写，改设置文件）
+`;
+}
+
+function 拆参数(参数) {
+  const 结果 = { 一次: false, 根: undefined, 配置: undefined, 间隔: undefined, 帮助: false };
+  for (let 序 = 0; 序 < 参数.length; 序++) {
+    const 项 = 参数[序];
+    if (项 === "--一次") 结果.一次 = true;
+    else if (项 === "--根") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--根 后面要写一个目录");
+      结果.根 = 值;
+    } else if (项 === "--配置") {
+      const 值 = 参数[++序];
+      if (值 === undefined) throw new Error("--配置 后面要写一个文件");
+      结果.配置 = 值;
+    } else if (项 === "--间隔") {
+      const 值 = Number(参数[++序]);
+      if (!Number.isFinite(值) || 值 <= 0) throw new Error("--间隔 后面要写一个正数（秒）");
+      结果.间隔 = 值;
+    } else if (项 === "--帮助" || 项 === "-h") 结果.帮助 = true;
+    else throw new Error(`不认识的参数：${项}`);
+  }
+  return 结果;
+}
+
+let 选项;
+try {
+  选项 = 拆参数(process.argv.slice(2));
+} catch (错误) {
+  console.error(错误.message);
+  console.error(用法());
+  process.exit(2);
+}
+
+if (选项.帮助) {
+  console.log(用法());
+  process.exit(0);
+}
+
+const 根 = 选项.根
+  ? path.resolve(选项.根)
+  : process.env.TANSHENG_ROOT
+    ? path.resolve(process.env.TANSHENG_ROOT)
+    : 代码根;
+const 配置路径 = 选项.配置
+  ? path.resolve(选项.配置)
+  : process.env.TANSHENG_CONFIG
+    ? path.resolve(process.env.TANSHENG_CONFIG)
+    : path.join(根, "config", "本机.json");
+
+let 设置;
+try {
+  设置 = 读设置({ 代码根, 根, 配置路径, 环境: process.env });
+  if (选项.间隔 !== undefined) 设置.间隔秒 = 选项.间隔;
+} catch (错误) {
+  console.error(`看门狗设置读不了：${错误?.message ?? 错误}`);
+  process.exit(2);
+}
+
+const 数据目录 = path.join(根, "data", "插件", "看门狗");
+const 心跳路径 = path.join(数据目录, "运行.json");
+const 启动时间 = new Date().toISOString();
+
+function 写心跳(最近扫描) {
+  写文本(
+    心跳路径,
+    `${JSON.stringify(
+      {
+        pid: process.pid,
+        启动时间,
+        最近扫描: 最近扫描 ?? new Date().toISOString(),
+        间隔秒: 设置.间隔秒,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
+async function 扫一次({ 心跳 = true } = {}) {
+  if (心跳) 写心跳();
+  const 现在 = new Date();
+  const 结果 = await 扫一遍({
+    根,
+    代码根,
+    配置路径,
+    设置,
+    现在,
+  });
+  if (心跳) 写心跳(现在.toISOString());
+  return 结果;
+}
+
+function 打印结果(结果) {
+  if (!结果 || !Array.isArray(结果.结果) || 结果.结果.length === 0) return;
+  console.log(`[${new Date().toISOString()}] 做了 ${结果.结果.length} 个动作`);
+  for (const 项 of 结果.结果) {
+    console.log(`  - ${项.动作} ${项.对象}：${项.结果}`);
+  }
+}
+
+if (选项.一次) {
+  try {
+    const 结果 = await 扫一次({ 心跳: false });
+    console.log(`看门狗扫了一遍：做了 ${结果.结果.length} 个动作`);
+    for (const 项 of 结果.结果) {
+      console.log(`  - ${项.动作} ${项.对象}：${项.结果}`);
+    }
+    process.exitCode = 0;
+  } catch (错误) {
+    console.error(`看门狗扫描出错：${错误?.stack ?? 错误}`);
+    process.exitCode = 1;
+  }
+} else {
+  fs.mkdirSync(数据目录, { recursive: true });
+  console.log(`看门狗启动：根 ${根}，每 ${设置.间隔秒} 秒扫一遍`);
+  记动作行({
+    根,
+    动作: "看门狗启动",
+    对象: "进程",
+    结果: `pid ${process.pid}`,
+    时间: 启动时间,
+    成功: true,
+  });
+  写心跳();
+
+  let 停 = false;
+  function 收尾(信号) {
+    if (停) return;
+    停 = true;
+    记动作行({
+      根,
+      动作: "看门狗退出",
+      对象: "进程",
+      结果: `收到 ${信号}`,
+      时间: new Date().toISOString(),
+      成功: true,
+    });
+    console.log("看门狗退出了。");
+    process.exit(0);
+  }
+  process.once("SIGINT", () => 收尾("SIGINT"));
+  process.once("SIGTERM", () => 收尾("SIGTERM"));
+
+  while (!停) {
+    try {
+      const 结果 = await 扫一次();
+      打印结果(结果);
+    } catch (错误) {
+      const 文本 = 错误?.message ?? String(错误);
+      console.error(`看门狗扫描出错：${文本}`);
+      记动作行({
+        根,
+        动作: "扫描出错",
+        对象: "扫描",
+        结果: 文本,
+        时间: new Date().toISOString(),
+        成功: false,
+      });
+    }
+
+    if (停) break;
+    await new Promise((解决) => setTimeout(解决, Math.max(1, 设置.间隔秒 * 1000)));
+  }
+}

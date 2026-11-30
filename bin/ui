@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 打开叹生窗口。参数原样交给 Electron。
+# 第一次用先在 界面/窗口 里 npm install。
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+UI="${ROOT}/界面/窗口"
+ELECTRON="${UI}/node_modules/.bin/electron"
+
+if [ ! -x "${ELECTRON}" ]; then
+  echo "窗口依赖还没装。先运行：cd 界面/窗口 && npm install"
+  exit 1
+fi
+
+cd "${UI}"
+
+if [ "${1:-}" = "--截图" ]; then
+  shift
+  exec "${ELECTRON}" 截图.mjs "$@"
+fi
+
+exec "${ELECTRON}" . "$@"

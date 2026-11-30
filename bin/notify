@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# 弹一条系统通知：派单完成、派单停下、或者意外退出时用。
+#
+# 用法：
+#   bin/notify "标题" "内容"
+#
+# 环境变量：
+#   TANSHENG_NOTIFY=0     关掉通知（测试用，什么都不打）
+#   TANSHENG_NOTIFY=print 不弹窗，只打印一行（测试用）
+#
+# 有 osascript（Mac）就弹系统通知，带提示音；没有就打印一行。
+# 弹窗失败也不报错，退回打印，通知这活不能反过来挡住派单。
+# （bash 的变量名不能用中文，所以变量是英文，提示文字是中文。）
+
+set -uo pipefail
+
+TITLE="${1:-叹生}"
+BODY="${2:-}"
+MODE="${TANSHENG_NOTIFY:-}"
+
+print_line() {
+  local one_line_title one_line_body
+  one_line_title="$(printf '%s' "${TITLE}" | tr '\n\r' '  ')"
+  one_line_body="$(printf '%s' "${BODY}" | tr '\n\r' '  ')"
+  printf '[通知] %s：%s\n' "${one_line_title}" "${one_line_body}"
+}
+
+# 测试里关掉：不出声，也不算错
+if [ "${MODE}" = "0" ]; then
+  exit 0
+fi
+
+# 测试里只看打印：不弹真窗口
+if [ "${MODE}" = "print" ]; then
+  print_line
+  exit 0
+fi
+
+# AppleScript 的字符串里，反斜杠和双引号要转义，换行换成空格（通知只显示一行）
+escape_applescript() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\r' '  '
+}
+
+if command -v osascript >/dev/null 2>&1; then
+  TITLE_ESCAPED="$(escape_applescript "${TITLE}")"
+  BODY_ESCAPED="$(escape_applescript "${BODY}")"
+  if osascript \
+    -e "display notification \"${BODY_ESCAPED}\" with title \"${TITLE_ESCAPED}\" sound name \"Glass\"" \
+    >/dev/null 2>&1; then
+    exit 0
+  fi
+fi
+
+# 没有 osascript，或者弹窗失败：打印一行，至少让人看见
+print_line

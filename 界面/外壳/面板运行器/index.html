@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src tansheng: http://127.0.0.1:* http://localhost:* 'unsafe-eval' blob: https:; style-src tansheng: http://127.0.0.1:* http://localhost:* 'unsafe-inline'; img-src tansheng: data: http://127.0.0.1:* http://localhost:*; font-src tansheng: http://127.0.0.1:* http://localhost:*; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>面板</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --底: #f7f3eb;
+        --面板底: #fffdf9;
+        --线: #e7e0d4;
+        --字: #1e1c18;
+        --字-淡: #5f594e;
+        --字-更淡: #928a7c;
+        --强调: #2f625d;
+        --强调字: #fffdf9;
+        --好: #3f7a5c;
+        --等: #a87a2c;
+        --坏: #b14a40;
+        --标签底: #ede8dd;
+        --字号: 13px;
+        --疏密: 1;
+        --圆角: 14px;
+        --按钮圆角: 6px;
+        --标题字体: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+        --等宽: "SF Mono", Menlo, Consolas, monospace;
+        --内边: calc(14px * var(--疏密));
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: transparent;
+        color: var(--字);
+        font-family: var(--标题字体);
+        font-size: var(--字号);
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      body {
+        padding: var(--内边);
+      }
+      #正文 {
+        height: 100%;
+        min-height: 0;
+        overflow: auto;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: var(--强调);
+      }
+      :focus-visible {
+        outline: 2px solid var(--强调);
+        outline-offset: 2px;
+      }
+      ::selection {
+        background: color-mix(in srgb, var(--强调) 22%, transparent);
+      }
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--字-更淡) 28%, transparent);
+        border: 3px solid transparent;
+        background-clip: content-box;
+        border-radius: 999px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="正文"></div>
+    <script type="module" src="runner.mjs"></script>
+  </body>
+</html>
