@@ -1,5 +1,7 @@
 # TanSheng (叹生) · cc-panda
 
+**English** · [中文说明](README.zh-CN.md)
+
 **A self-evolving multi-agent cluster for the Chinese-speaking world — an agent workbench that grows its own plugins.**
 
 TanSheng is not a chatbot wrapper. It is a small "organism": several agent *boards* (板块), each with its
@@ -21,7 +23,7 @@ learn first.
 
 ```
 内核/         kernel — plugin registry, event bus, capability table, logging (4 small files)
-插件/         plugins — 40+ of them; each has plugin.json, index.js, README.md, selftest.js
+插件/         plugins — 30+ of them; each has plugin.json, index.js, README.md, selftest.js
              (engine, task pool, boards, memory, chat UI backend, Feishu bridge, snapshots,
               recycle bin, watchdog, backup, self-evolution, messaging, meetings, topics …)
 板块/         boards — 脑壳 (coordinator), 锤子 (builder), 版本之子 (machine keeper), 复盘 (personal
@@ -116,13 +118,10 @@ not as failures.
 - `docs/pi接口速查.md`, `docs/换机器清单.md`, `docs/界面/` — engine notes, moving-machine checklist,
   UI rules and theme references.
 
-## 中文简介
+## 中文说明
 
-**叹生**是一个能自进化的中文 agent 集群：几个各自有记忆和宪法的「板块」分工干活，内核只留插件
-注册表、事件、能力名表和日志，其余全是插件；改文件先快照、删除进回收站、改坏了 `bin/undo` 一键
-退回；总宪法、快照退回、硬底线、看门狗这四样只有主人能改。跑起来只要 Node ≥ 22.19，`bin/setup
---go` 一条命令装好，`bin/start` 起发动机、`bin/ui` 开界面、`bin/test` 跑全套测试。数据全是普通
-文件，看得懂、改得动、备份得走。设计文档在 `docs/需求与设计.md`。
+上面这份英文说明有一份完整的中文版：[README.zh-CN.md](README.zh-CN.md)。
+（中文版是同一套内容的对照，两边的命令、路径、说法保持一致。）
 
 ## Credits
 
